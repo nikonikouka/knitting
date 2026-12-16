@@ -9,7 +9,8 @@
 <meta name="theme-color" content="#fbf6ef">
 <title>こうちゃんと編み物</title>
 <link rel="icon" id="fav" href="data:,">
-<link rel="apple-touch-icon" id="touchicon" href="">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" id="touchicon" href="icon-180.png">
 <style>
 :root{--bg:#fbf6ef;--card:#fff;--ink:#3a3340;--sub:#8a8190;--line:#eadfd2;--acc:#c8546a;--accsoft:#f9e3e7;--sage:#6f9a7d;--shadow:0 2px 10px rgba(80,50,40,.08)}
 @media (prefers-color-scheme:dark){:root{--bg:#1f1b22;--card:#2a252e;--ink:#f1e9ee;--sub:#a79eac;--line:#3b3440;--acc:#e8788d;--accsoft:#4a2f37;--sage:#8fbf9d;--shadow:none}}
@@ -1443,11 +1444,12 @@ function makeIcon(){
     x.beginPath();x.arc(60,100,52,-1.2,.5);x.stroke();
     x.beginPath();x.arc(120,70,50,1.9,3.8);x.stroke();
     x.beginPath();x.moveTo(132,126);x.quadraticCurveTo(160,150,146,168);x.stroke();
-    const u=c.toDataURL();$('#touchicon').href=u;$('#fav').href=u;
+    const u=c.toDataURL();if(!/^https?:$/.test(location.protocol))$('#touchicon').href=u;$('#fav').href=u;
   }catch(e){}
 }
 
 load();makeIcon();render();wake();
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 </script>
 </body>
 </html>
