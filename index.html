@@ -179,6 +179,25 @@ body.dragging{overflow:hidden;cursor:grabbing}
 .inrow small{flex:1;min-width:150px;line-height:1.3}
 .kinfo{margin:0 0 2px 20px;font-size:13px;color:var(--acc);font-weight:700}
 .clink b{color:var(--acc)}
+
+.prev{margin:10px 0 6px;padding:9px 11px;border-radius:10px;background:var(--bg);font-size:13px;color:var(--sub);white-space:pre-line;line-height:1.5}
+.prev.good{background:#e6f3ea;color:#2f6b45}.prev.warn{background:#fff3dc;color:#8a5a00}.prev.bad{background:#fde5e5;color:#b3261e}
+@media (prefers-color-scheme:dark){.prev.good{background:#23382b;color:#a6d9b8}.prev.warn{background:#41361d;color:#f0cf8a}.prev.bad{background:#472626;color:#f4b0ab}}
+.words{margin-top:6px;font-size:12px;color:var(--sub)}.words summary{padding:6px 0;cursor:pointer}.words div{line-height:1.7}
+.btn:disabled{opacity:.35}
+.ptabs{overflow-x:auto}.ptabs button{flex:none}
+.seg.mini button{white-space:nowrap}.inrow{gap:6px}.inhint{font-size:11px;color:var(--sub);margin:-2px 0 6px}
+
+.fld select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;font-weight:400;color:var(--ink);padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+.tmcard{text-align:center}.tm-lab{font-size:12px;color:var(--sub)}
+.tm-big{font-size:52px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em;margin:6px 0 14px}.tm-big.run{color:var(--acc)}
+.tm-btns{display:flex;gap:10px}.tm-btns .btn{flex:1;padding:16px 8px;font-size:18px}.tm-btns .tm-go{flex:2}
+.alr{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.alr .al-t{flex:1;min-width:0}.alr small{display:block;color:var(--sub);font-size:12px}
+.alr .tm-rem{color:var(--acc);font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
+.chips .chipb{padding:9px 14px;font-size:14px}
+.gres{background:var(--accsoft);border-radius:12px;padding:10px 12px;margin:6px 0 12px;font-weight:700;line-height:1.7;font-size:15px}
+.tm-total{font-size:20px;font-weight:700;margin:2px 0 6px}
+.dlg h4{margin:12px 0 6px;font-size:14px}
 </style>
 </head>
 <body>
@@ -187,6 +206,7 @@ body.dragging{overflow:hidden;cursor:grabbing}
   <nav class="tabs">
     <button data-t="charts"><b>🧶</b>編み図</button>
     <button data-t="counters"><b>🔢</b>カウンター</button>
+    <button data-t="timer"><b>⏱</b>タイマー</button>
     <button data-t="settings"><b>⚙️</b>せってい</button>
   </nav>
 </div>
@@ -206,10 +226,12 @@ const INK='#2b2833';
 const KEY='amimono.v1';
 let DB={folders:[],cfolders:[],charts:[],counters:[],prefs:{}};
 let storageOK=true;
+function tmInit(){if(!DB.timer||typeof DB.timer!=='object')DB.timer={acc:0,start:null,log:[]};DB.timer.log=DB.timer.log||[];DB.timer.acc=DB.timer.acc||0;if(!Array.isArray(DB.alarms))DB.alarms=[]}
 function load(){
   try{const t=localStorage.getItem(KEY); if(t){const d=JSON.parse(t); DB=Object.assign({folders:[],cfolders:[],charts:[],counters:[],prefs:{}},d)}}
   catch(e){storageOK=false}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  tmInit();
   DB.charts.forEach(c=>{c.photos=c.photos||[];c.notes=c.notes||{};c.memo=c.memo||''});
   DB.counters.forEach(k=>{if(k.unit==null||k.unit==='cm')k.unit='段';k.step=k.step||1;k.memo=k.memo||'';k.photos=k.photos||[];k.parts=k.parts||[];k.cur=k.cur||0;k.folderId=k.folderId||null});
 }
@@ -228,13 +250,13 @@ const SYMS=[
  {id:1,name:'表目',d:(c,x,y,s)=>L(c,x+.5*s,y+.2*s,x+.5*s,y+.8*s)},
  {id:2,name:'裏目',d:(c,x,y,s)=>L(c,x+.22*s,y+.5*s,x+.78*s,y+.5*s)},
  {id:3,name:'かけ目',d:(c,x,y,s)=>{c.beginPath();c.arc(x+.5*s,y+.5*s,.22*s,0,7);c.stroke()}},
- {id:4,name:'右上2目一度',d:(c,x,y,s)=>L(c,x+.25*s,y+.8*s,x+.75*s,y+.2*s)},
- {id:5,name:'左上2目一度',d:(c,x,y,s)=>L(c,x+.25*s,y+.2*s,x+.75*s,y+.8*s)},
+ {id:4,name:'右上2目一度',d:(c,x,y,s)=>L(c,x+.25*s,y+.2*s,x+.75*s,y+.8*s)},
+ {id:5,name:'左上2目一度',d:(c,x,y,s)=>L(c,x+.25*s,y+.8*s,x+.75*s,y+.2*s)},
  {id:6,name:'中上3目一度',d:(c,x,y,s)=>{c.beginPath();c.moveTo(x+.25*s,y+.8*s);c.lineTo(x+.5*s,y+.2*s);c.lineTo(x+.75*s,y+.8*s);c.stroke();L(c,x+.5*s,y+.2*s,x+.5*s,y+.8*s)}},
  {id:7,name:'すべり目',d:(c,x,y,s)=>{c.beginPath();c.moveTo(x+.25*s,y+.25*s);c.lineTo(x+.5*s,y+.78*s);c.lineTo(x+.75*s,y+.25*s);c.stroke()}},
  {id:8,name:'ねじり目',d:(c,x,y,s)=>{L(c,x+.5*s,y+.2*s,x+.5*s,y+.8*s);L(c,x+.3*s,y+.28*s,x+.7*s,y+.28*s)}},
  {id:9,name:'増し目',d:(c,x,y,s)=>{c.beginPath();c.moveTo(x+.25*s,y+.2*s);c.lineTo(x+.5*s,y+.5*s);c.lineTo(x+.75*s,y+.2*s);c.stroke();L(c,x+.5*s,y+.5*s,x+.5*s,y+.82*s)}},
- {id:10,name:'伏せ目',d:(c,x,y,s)=>{L(c,x+.27*s,y+.27*s,x+.73*s,y+.73*s);L(c,x+.73*s,y+.27*s,x+.27*s,y+.73*s)}},
+ {id:10,name:'伏せ目',d:(c,x,y,s)=>{c.save();c.fillStyle=INK;c.beginPath();c.ellipse(x+.5*s,y+.5*s,.26*s,.11*s,0,0,7);c.fill();c.restore()}},
  {id:11,name:'ボッブル',d:(c,x,y,s)=>{c.fillStyle=INK;c.beginPath();c.arc(x+.5*s,y+.5*s,.25*s,0,7);c.fill()}},
  {id:12,name:'目なし',d:(c,x,y,s)=>{c.fillStyle='#cdc6bb';c.fillRect(x,y,s,s)}}
 ];
@@ -288,6 +310,87 @@ function symOrderIds(){
 }
 function symsOf(cat){return symOrderIds().filter(id=>SYM_BY_ID[id].cat===cat).map(id=>SYM_BY_ID[id])}
 
+/* ---- 棒針の記号を追加（編み目記号一覧表より）---- */
+{
+  const mk=fn=>(c,x,y,s)=>fn(c,a=>x+a*s,b=>y+b*s,s);
+  const ln=(c,X,Y,a,b,p,q)=>{c.beginPath();c.moveTo(X(a),Y(b));c.lineTo(X(p),Y(q));c.stroke()};
+  const bar=(c,X,Y)=>ln(c,X,Y,.28,.92,.72,.92);
+  const base=id=>(c,x,y,s)=>SYMS.find(q=>q.id===id).d(c,x,y,s);
+  const withBar=id=>(c,x,y,s)=>{base(id)(c,x,y,s);ln(c,a=>x+a*s,b=>y+b*s,.28,.92,.72,.92)};
+  const arch=(c,X,Y,s,cx,w,top,bot)=>{c.beginPath();c.moveTo(X(cx-w),Y(bot));c.lineTo(X(cx-w),Y(top+w));c.arc(X(cx),Y(top+w),w*s,Math.PI,0);c.lineTo(X(cx+w),Y(bot));c.stroke()};
+  const lineG=(c,X,Y,x0,y0,x1,y1,gap)=>{
+    const P=t=>[x0+(x1-x0)*t,y0+(y1-y0)*t];
+    if(!gap){ln(c,X,Y,x0,y0,x1,y1);return}
+    let a=P(.36),b=P(.64);ln(c,X,Y,x0,y0,a[0],a[1]);ln(c,X,Y,b[0],b[1],x1,y1);
+  };
+  const cross=(nOver,nUnder,rightOver,extra)=>mk((c,X,Y,s)=>{
+    const offs=k=>Array.from({length:k},(_,i)=>(i-(k-1)/2)*.17);
+    // 右上: 「／」が手前（つながっている）、「＼」が奥（途切れる）
+    offs(nOver).forEach(o=>{rightOver?lineG(c,X,Y,.2+o,.85,.8+o,.15,false):lineG(c,X,Y,.2+o,.15,.8+o,.85,false)});
+    offs(nUnder).forEach(o=>{rightOver?lineG(c,X,Y,.2+o,.15,.8+o,.85,true):lineG(c,X,Y,.2+o,.85,.8+o,.15,true)});
+    if(extra==='bar')bar(c,X,Y);
+    else if(extra==='mid')ln(c,X,Y,.28,.5,.72,.5);
+    else if(extra==='twist'){c.beginPath();c.arc(X(.5),Y(.07),.06*s,0,7);c.stroke()}
+    else if(extra==='pass'||extra==='passL'){const sx=extra==='pass'?.88:.12;c.beginPath();c.arc(X(sx),Y(.5),.1*s,0,7);c.stroke()}
+  });
+  const D=[
+   [42,'ねじり目(裏目)',mk((c,X,Y)=>{ln(c,X,Y,.5,.2,.5,.8);ln(c,X,Y,.3,.28,.7,.28);bar(c,X,Y)}),'k'],
+   [43,'すべり目(裏目)',withBar(7),'k'],
+   [44,'かけ目(裏目)',(c,x,y,s)=>{c.beginPath();c.arc(x+.5*s,y+.45*s,.22*s,0,7);c.stroke();ln(c,a=>x+a*s,b=>y+b*s,.28,.92,.72,.92)},'k'],
+   [45,'伏せ目(裏目)',(c,x,y,s)=>{c.save();c.fillStyle=INK;c.beginPath();c.ellipse(x+.5*s,y+.45*s,.24*s,.1*s,0,0,7);c.fill();c.restore();ln(c,a=>x+a*s,b=>y+b*s,.28,.92,.72,.92)},'k'],
+   [46,'右上2目一度(裏目)',withBar(4),'k'],
+   [47,'左上2目一度(裏目)',withBar(5),'k'],
+   [48,'右上3目一度',mk((c,X,Y)=>{ln(c,X,Y,.25,.15,.75,.85);ln(c,X,Y,.5,.45,.5,.85)}),'k'],
+   [49,'左上3目一度',mk((c,X,Y)=>{ln(c,X,Y,.75,.15,.25,.85);ln(c,X,Y,.5,.45,.5,.85)}),'k'],
+   [50,'右上3目一度(裏目)',(c,x,y,s)=>{SYMS.find(q=>q.id===48).d(c,x,y,s);ln(c,a=>x+a*s,b=>y+b*s,.28,.95,.72,.95)},'k'],
+   [51,'左上3目一度(裏目)',(c,x,y,s)=>{SYMS.find(q=>q.id===49).d(c,x,y,s);ln(c,a=>x+a*s,b=>y+b*s,.28,.95,.72,.95)},'k'],
+   [52,'中上3目一度(裏目)',withBar(6),'k'],
+   [53,'右増し目',mk((c,X,Y)=>{ln(c,X,Y,.35,.15,.35,.85);ln(c,X,Y,.35,.6,.75,.15)}),'k'],
+   [54,'左増し目',mk((c,X,Y)=>{ln(c,X,Y,.65,.15,.65,.85);ln(c,X,Y,.65,.6,.25,.15)}),'k'],
+   [55,'右増し目(裏目)',(c,x,y,s)=>{SYMS.find(q=>q.id===53).d(c,x,y,s);ln(c,a=>x+a*s,b=>y+b*s,.28,.95,.72,.95)},'k'],
+   [56,'左増し目(裏目)',(c,x,y,s)=>{SYMS.find(q=>q.id===54).d(c,x,y,s);ln(c,a=>x+a*s,b=>y+b*s,.28,.95,.72,.95)},'k'],
+   [57,'巻き目',mk((c,X,Y)=>{c.beginPath();c.moveTo(X(.18),Y(.22));c.bezierCurveTo(X(.2),Y(.95),X(.48),Y(.95),X(.5),Y(.45));c.bezierCurveTo(X(.52),Y(.95),X(.8),Y(.95),X(.82),Y(.22));c.stroke()}),'k'],
+   [58,'巻き目で増す(右増し目)',mk((c,X,Y)=>{c.beginPath();c.moveTo(X(.18),Y(.3));c.bezierCurveTo(X(.2),Y(.95),X(.48),Y(.95),X(.5),Y(.5));c.bezierCurveTo(X(.52),Y(.95),X(.8),Y(.95),X(.82),Y(.3));c.stroke();ln(c,X,Y,.82,.3,.82,.08)}),'k'],
+   [59,'巻き目で増す(左増し目)',mk((c,X,Y)=>{c.beginPath();c.moveTo(X(.18),Y(.3));c.bezierCurveTo(X(.2),Y(.95),X(.48),Y(.95),X(.5),Y(.5));c.bezierCurveTo(X(.52),Y(.95),X(.8),Y(.95),X(.82),Y(.3));c.stroke();ln(c,X,Y,.18,.3,.18,.08)}),'k'],
+   [60,'編み出し増し目(3目)',(c,x,y,s)=>{c.save();ln(c,a=>x+a*s,b=>y+b*s,.2,.3,.5,.85);ln(c,a=>x+a*s,b=>y+b*s,.8,.3,.5,.85);c.fillStyle=INK;c.font='bold '+(s*.3)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('3',x+.5*s,y+.18*s);c.restore()},'k'],
+   [61,'編み出し増し目(5目)',(c,x,y,s)=>{c.save();ln(c,a=>x+a*s,b=>y+b*s,.2,.3,.5,.85);ln(c,a=>x+a*s,b=>y+b*s,.8,.3,.5,.85);c.fillStyle=INK;c.font='bold '+(s*.3)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('5',x+.5*s,y+.18*s);c.restore()},'k'],
+   [62,'右寄せ目',mk((c,X,Y)=>ln(c,X,Y,.15,.68,.85,.32)),'k'],
+   [63,'左寄せ目',mk((c,X,Y)=>ln(c,X,Y,.15,.32,.85,.68)),'k'],
+   [64,'右寄せ目(裏目)',(c,x,y,s)=>{SYMS.find(q=>q.id===62).d(c,x,y,s);ln(c,a=>x+a*s,b=>y+b*s,.28,.92,.72,.92)},'k'],
+   [65,'左寄せ目(裏目)',(c,x,y,s)=>{SYMS.find(q=>q.id===63).d(c,x,y,s);ln(c,a=>x+a*s,b=>y+b*s,.28,.92,.72,.92)},'k'],
+   [66,'浮き目',mk((c,X,Y)=>{c.beginPath();c.moveTo(X(.2),Y(.2));c.lineTo(X(.5),Y(.8));c.lineTo(X(.8),Y(.2));c.stroke();ln(c,X,Y,.15,.33,.85,.33)}),'x'],
+   [67,'浮き目(裏目)',(c,x,y,s)=>{SYMS.find(q=>q.id===66).d(c,x,y,s);ln(c,a=>x+a*s,b=>y+b*s,.28,.95,.72,.95)},'x'],
+   [68,'引き上げ目(2段)',mk((c,X,Y,s)=>arch(c,X,Y,s,.5,.22,.2,.85)),'x'],
+   [69,'引き上げ目(2段/裏目)',(c,x,y,s)=>{arch(c,a=>x+a*s,b=>y+b*s,s,.5,.22,.15,.82);ln(c,a=>x+a*s,b=>y+b*s,.28,.95,.72,.95)},'x'],
+   [70,'引き上げ目(3段)',mk((c,X,Y,s)=>{arch(c,X,Y,s,.5,.3,.12,.88);arch(c,X,Y,s,.5,.15,.35,.88)}),'x'],
+   [71,'引き上げ目(3段/裏目)',(c,x,y,s)=>{const X=a=>x+a*s,Y=b=>y+b*s;arch(c,X,Y,s,.5,.3,.1,.85);arch(c,X,Y,s,.5,.15,.32,.85);ln(c,X,Y,.28,.97,.72,.97)},'x'],
+   [72,'ねじり引き上げ目',mk((c,X,Y,s)=>{arch(c,X,Y,s,.5,.22,.2,.85);ln(c,X,Y,.3,.62,.7,.62)}),'x'],
+   [73,'かぶせ目(右)',mk((c,X,Y,s)=>{c.beginPath();c.moveTo(X(.85),Y(.3));c.lineTo(X(.4),Y(.3));c.arc(X(.4),Y(.5),.2*s,-Math.PI/2,Math.PI/2,true);c.lineTo(X(.85),Y(.7));c.stroke()}),'x'],
+   [74,'かぶせ目(左)',mk((c,X,Y,s)=>{c.beginPath();c.moveTo(X(.15),Y(.3));c.lineTo(X(.6),Y(.3));c.arc(X(.6),Y(.5),.2*s,-Math.PI/2,Math.PI/2,false);c.lineTo(X(.15),Y(.7));c.stroke()}),'x'],
+   [75,'玉編み(棒針編み)',(c,x,y,s)=>{c.save();c.setLineDash([s*.09,s*.07]);c.strokeRect(x+.18*s,y+.18*s,.64*s,.64*s);c.setLineDash([]);c.fillStyle=INK;[[.38,.38],[.62,.38],[.38,.62],[.62,.62]].forEach(([a,b])=>{c.beginPath();c.arc(x+a*s,y+b*s,.05*s,0,7);c.fill()});c.restore()},'x'],
+   [76,'右上2目交差',cross(1,1,true),'x'],
+   [77,'左上2目交差',cross(1,1,false),'x'],
+   [78,'右上交差(2目)',cross(2,2,true),'x'],
+   [79,'左上交差(2目)',cross(2,2,false),'x'],
+   [80,'右上3目交差',cross(3,3,true),'x'],
+   [81,'左上3目交差',cross(3,3,false),'x'],
+   [82,'2目1目右上交差',cross(2,1,true),'x'],
+   [83,'2目1目左上交差',cross(2,1,false),'x'],
+   [84,'1目2目右上交差',cross(1,2,true),'x'],
+   [85,'1目2目左上交差',cross(1,2,false),'x'],
+   [86,'右上交差(下が裏目)',cross(1,1,true,'bar'),'x'],
+   [87,'左上交差(下が裏目)',cross(1,1,false,'bar'),'x'],
+   [88,'右上交差(中央が裏目)',cross(1,1,true,'mid'),'x'],
+   [89,'左上交差(中央が裏目)',cross(1,1,false,'mid'),'x'],
+   [90,'右上交差(ねじり目)',cross(1,1,true,'twist'),'x'],
+   [91,'左上交差(ねじり目)',cross(1,1,false,'twist'),'x'],
+   [92,'右目を通す交差',cross(1,1,true,'pass'),'x'],
+   [93,'左目を通す交差',cross(1,1,false,'passL'),'x'],
+   [94,'バツ印',mk((c,X,Y)=>{ln(c,X,Y,.27,.27,.73,.73);ln(c,X,Y,.73,.27,.27,.73)}),'k']
+  ];
+  D.forEach(([id,name,d,cat])=>SYMS.push({id,name,d,cat}));
+}
+
 const SYM_BY_ID={};SYMS.forEach(s=>SYM_BY_ID[s.id]=s);
 const COLORS=[null,'#f6b5c0','#f9cd8f','#f7e58a','#b5dcae','#a8cff0','#cdb5e8','#d6d0c8','#b99a86'];
 const COLOR_NAMES=['なし','ピンク','オレンジ','きいろ','みどり','あお','むらさき','はいいろ','ちゃいろ'];
@@ -304,7 +407,7 @@ function iconURL(id){
 /* ---------- 編み図の描画（画面・サムネ・PDF 共通） ---------- */
 function newChart({title,cols,rows,round,folderId}){
   const n=cols*rows;
-  return {id:uid(),folderId:folderId||null,title,cols,rows,s:new Array(n).fill(1),c:new Array(n).fill(0),memo:'',notes:{},photos:[],round:!!round,created:Date.now(),updated:Date.now()};
+  return {id:uid(),folderId:folderId||null,title,cols,rows,s:new Array(n).fill(0),c:new Array(n).fill(0),memo:'',notes:{},photos:[],round:!!round,created:Date.now(),updated:Date.now()};
 }
 function paintCells(ctx,ch,z,ox,oy,yTop,rLo,rHi,cLo,cHi,o){
   o=o||{};const cols=ch.cols,rows=ch.rows;
@@ -344,7 +447,7 @@ function paintColNumbers(ctx,ch,z,ox,y,fs){
 /* ---------- 円形の編み図 ---------- */
 function newCircleChart({title,rings,folderId}){
   const n=rings.reduce((a,b)=>a+b,0);
-  return {id:uid(),type:'circle',folderId:folderId||null,title,cols:Math.max(...rings),rows:rings.length,rings:rings.slice(),s:new Array(n).fill(1),c:new Array(n).fill(0),memo:'',notes:{},photos:[],round:true,created:Date.now(),updated:Date.now()};
+  return {id:uid(),type:'circle',folderId:folderId||null,title,cols:Math.max(...rings),rows:rings.length,rings:rings.slice(),s:new Array(n).fill(0),c:new Array(n).fill(0),memo:'',notes:{},photos:[],round:true,created:Date.now(),updated:Date.now()};
 }
 const offCache=new WeakMap();
 function circOff(ch){
@@ -438,6 +541,180 @@ function thumbURL(ch){
   const url=c.toDataURL();thumbCache[ch.id]={u:ch.updated,url};return url;
 }
 
+/* ---------- 文章 → 編み図 ---------- */
+const kata2hira=s=>s.replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+const normTxt=s=>kata2hira(String(s==null?'':s).normalize('NFKC')).toLowerCase();
+const KDIG={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+const KNUM_RE='[〇零一二三四五六七八九十百]+';
+function kanjiNum(str){
+  let total=0,cur=0;
+  for(const ch of str){
+    if(ch in KDIG)cur=cur*10+KDIG[ch];
+    else if(ch==='十'){total+=(cur||1)*10;cur=0}
+    else if(ch==='百'){total+=(cur||1)*100;cur=0}
+  }
+  return total+cur;
+}
+const ALIAS_EXTRA={
+ 1:['おもてめ','おもて','表編み','表','ひょうめ'],2:['うらめ','うら','裏編み','裏'],
+ 3:['かけめ','かけ','掛け目','掛目','yo'],4:['みぎうえ2めいちど','右上'],5:['ひだりうえ2めいちど','左上'],6:['中上'],
+ 7:['すべりめ','すべり','滑り目','sl'],8:['ねじりめ','捻り目','ねじり'],9:['ふやしめ','増やし目','増目','増し'],
+ 10:['ふせめ','伏せ','伏目','ふせ'],11:['ぼっぶる','ぼぶる','bobble'],12:['めなし','なし','空'],
+ 13:['くさり','くさりあみ','くさり編み','くさり目','鎖','鎖編','鎖目','ちぇーん','ch'],
+ 14:['こまあみ','こま編み','こま','細編','細あみ','細','短編み','たんあみ','sc'],
+ 15:['ばっくこまあみ','ばっく細編み'],16:['ねじりこまあみ'],
+ 17:['ちゅうながあみ','中長あみ','中長','ちゅうなが','hdc'],
+ 18:['ながあみ','ちょうあみ','長あみ','長編','長','dc'],
+ 19:['ながながあみ','ちょうちょうあみ','長長編み','長々','長長','tr'],
+ 20:['みつまきながあみ','三つ巻','3つ巻','3つ巻長編み'],
+ 22:['玉編み','たまあみ','長編み3目玉編み','玉編み(かぎ針編み)'],21:['中長編み3目玉編み'],
+ 23:['ぱぷこーん','ぽっぷこーん','ぱぷこん','長編み5目パプコーン'],
+ 24:['交差編み','長編み交差編み'],25:['くろすあみ','クロス編み'],
+ 26:['こま2目一度','細編み2目'],27:['中長編み2目'],28:['長編み2目'],
+ 32:['細編み増し目','こま増し目','細編み2目入れる','細編みの増し目'],
+ 36:['うねあみ','畝'],37:['すじあみ','筋'],38:['りんぐ編み'],
+ 39:['ひきぬき','ひきぬきあみ','引き抜き','引抜き編み','引抜き'],
+ 53:['みぎましめ'],54:['ひだりましめ'],57:['まきめ'],62:['みぎよせめ'],63:['ひだりよせめ'],
+ 66:['うきめ'],68:['引き上げ目','ひきあげめ'],73:['かぶせめ(右)'],74:['かぶせめ(左)'],
+ 75:['玉編み(棒針)'],76:['右上交差','みぎうえこうさ'],77:['左上交差','ひだりうえこうさ'],
+ 94:['ばつ']
+};
+// 「2〜5」を漢数字に置きかえた言い方も受けつける
+const toKDigits=s=>s.replace(/[2-5]/g,c=>'〇一二三四五'[+c]).replace(/〇/g,'0');
+let _aliasList=null;
+function aliasList(){
+  if(_aliasList&&_aliasList.n===SYMS.length)return _aliasList.l;
+  const m=new Map();
+  const add=(a,id)=>{a=normTxt(a).replace(/\s+/g,'');if(a&&!m.has(a))m.set(a,id);if(a.endsWith('編み目')){const b=a.slice(0,-1);if(!m.has(b))m.set(b,id)}};
+  SYMS.forEach(s=>{
+    const base=[s.name,s.name.replace(/[()]/g,'')];
+    base.forEach(a=>{add(a,s.id);if(/[2-5]/.test(a))add(toKDigits(a),s.id)});
+  });
+  Object.entries(ALIAS_EXTRA).forEach(([id,l])=>l.forEach(a=>{add(a,+id);if(/[2-5]/.test(a))add(toKDigits(a),+id)}));
+  const l=[...m.entries()].sort((a,b)=>b[0].length-a[0].length);
+  _aliasList={n:SYMS.length,l};return l;
+}
+const SEP_RE=/[\s,、，・\/／+＋→>＞;；:：.．。を]/;
+const OPEN={'(':')','[':']','「':'」','『':'』','【':'】','{':'}'};
+function parseRowText(s){
+  const AL=aliasList();let i=0;const unknown=[];
+  const num=()=>{
+    let m=/^\d+/.exec(s.slice(i));if(m){i+=m[0].length;return +m[0]}
+    m=new RegExp('^'+KNUM_RE).exec(s.slice(i));if(m){i+=m[0].length;return kanjiNum(m[0])}
+    return null;
+  };
+  const skipSp=()=>{while(i<s.length&&/[ \t\u3000]/.test(s[i]))i++};
+  function countAfter(){
+    const save=i;skipSp();
+    if(/[x×*✕✖]/.test(s[i]||''))i++;
+    skipSp();
+    const n=num();
+    if(n==null){i=save;return 1}
+    const u=s[i];
+    if(u&&/[目こ個回ケヶコ]/.test(u))i++;
+    else if(u==='つ'&&s[i+1]!=='巻')i++;
+    return Math.max(0,n);
+  }
+  function repeatAfter(){
+    const save=i;skipSp();
+    if(s[i]==='を')i++;
+    skipSp();
+    if(/[x×*✕✖]/.test(s[i]||''))i++;
+    skipSp();
+    const n=num();
+    if(n==null){i=save;return 1}
+    if(s[i]==='回')i++;
+    const rest=s.slice(i);const m=/^(くり返し|繰り返し|くりかえし|繰りかえし|繰返し|くり返す|繰り返す|くりかえす|繰りかえす|くり返し|ずつ)/.exec(rest);
+    if(m)i+=m[0].length;
+    return n;
+  }
+  function seq(close){
+    const res=[];
+    while(i<s.length){
+      const ch=s[i];
+      if(close&&ch===close)return res;
+      if(')]」』】}'.includes(ch)){i++;continue}
+      if(SEP_RE.test(ch)){i++;continue}
+      if(OPEN[ch]){
+        const cl=OPEN[ch];i++;const inner=seq(cl);if(s[i]===cl)i++;
+        const n=Math.min(repeatAfter(),200);
+        for(let k=0;k<n;k++)res.push(...inner);
+        continue;
+      }
+      let hit=null;
+      for(const [a,id] of AL){if(s.startsWith(a,i)){hit=[a,id];break}}
+      if(hit){
+        i+=hit[0].length;
+        const n=Math.min(countAfter(),200);
+        for(let k=0;k<n;k++)res.push(hit[1]);
+        continue;
+      }
+      let j=i;
+      while(j<s.length&&!SEP_RE.test(s[j])&&!OPEN[s[j]]&&!')]」』】}'.includes(s[j]))j++;
+      if(j===i)j=i+1;
+      const word=s.slice(i,j);i=j;
+      const rp=/^(\d+)回(くり返す|繰り返す|くりかえす|繰りかえす|繰返す|くり返し|繰り返し)?$/.exec(word);
+      if(rp&&!close&&res.length){const base=res.slice(),n=Math.min(+rp[1],200);res.length=0;for(let k=0;k<n;k++)res.push(...base);continue}
+      const m=/^(.*?)(\d+)$/.exec(word);
+      const name=m&&m[1]?m[1]:word,n=m&&m[1]?Math.min(+m[2],200):1;
+      unknown.push(name);
+      for(let k=0;k<n;k++)res.push(12);
+    }
+    return res;
+  }
+  const out=seq(null);
+  return {ids:out.slice(0,400),unknown};
+}
+function parseKnitText(src){
+  const t=normTxt(src).replace(/\r/g,'').replace(new RegExp('('+KNUM_RE+')\\s*(段目|周目|行目)','g'),(m,n,u)=>kanjiNum(n)+u);
+  const re=/(^|[\s,、。;；])(\d+)\s*(段目|周目|行目|段|周|行)\s*[:：]?/g;
+  const parts=[];let m,lastEnd=0,first=true,found=false;
+  const marks=[];
+  while((m=re.exec(t))){marks.push({s:m.index+m[1].length,e:m.index+m[0].length})}
+  if(marks.length){
+    found=true;
+    const pre=t.slice(0,marks[0].s).trim();if(pre)parts.push(pre);
+    marks.forEach((mk,k)=>parts.push(t.slice(mk.e,k+1<marks.length?marks[k+1].s:t.length)));
+  }else{
+    t.split(/[\n;；。]+/).forEach(x=>{if(x.trim())parts.push(x)});
+  }
+  const rows=[],unknown=[];
+  parts.forEach(p=>{const r=parseRowText(p.trim());if(r.ids.length){rows.push(r.ids);unknown.push(...r.unknown)}});
+  return {rows,unknown:[...new Set(unknown)]};
+}
+function buildFromRows(rows,{title,shape,rtl,folderId}){
+  if(shape==='circle'){
+    const rings=rows.map(r=>r.length);
+    const ch=newCircleChart({title,rings,folderId});
+    ch.s=rows.flat();ch.c=new Array(ch.s.length).fill(0);return ch;
+  }
+  const cols=Math.max(...rows.map(r=>r.length)),n=rows.length;
+  const ch=newChart({title,cols,rows:n,round:true,folderId});
+  rows.forEach((r,ri)=>r.forEach((id,i)=>{const c=rtl?cols-1-i:i;ch.s[ri*cols+c]=id}));
+  return ch;
+}
+
+/* ---------- 戻るボタン（Android）対応 ---------- */
+const LAYERS=[];
+function addLayer(fn){const l={fn};LAYERS.push(l);return()=>{const i=LAYERS.indexOf(l);if(i>=0)LAYERS.splice(i,1)}}
+(function(){
+  let armed=false,lastExit=0;const top={a:'top'};
+  function arm(){
+    if(armed)return;armed=true;
+    try{if(!(history.state&&history.state.a==='top')){history.replaceState({a:'base'},'');history.pushState(top,'')}}catch(e){armed=false}
+  }
+  addEventListener('pointerdown',arm,true);addEventListener('keydown',arm,true);
+  addEventListener('popstate',()=>{
+    if(!armed)return;
+    const l=LAYERS.pop();
+    if(l){l.fn();history.pushState(top,'');return}
+    if(S.fo[S.tab]){S.fo[S.tab]=null;render();history.pushState(top,'');return}
+    if(S.tab!=='charts'){S.tab='charts';render();history.pushState(top,'');return}
+    if(Date.now()-lastExit<2500){history.back();return}
+    lastExit=Date.now();toast('もう一度「戻る」でアプリを閉じます');history.pushState(top,'');
+  });
+})();
+
 /* ---------- ダイアログ ---------- */
 function toast(msg){$$('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
 function modal({title,html='',buttons,onOpen,collect}){
@@ -446,7 +723,9 @@ function modal({title,html='',buttons,onOpen,collect}){
     const ov=document.createElement('div');ov.className='ov';
     ov.innerHTML=`<div class="dlg" role="dialog"><h3>${esc(title)}</h3><div>${html}</div>${buttons.length?`<div class="dbtns">${buttons.map((b,i)=>`<button class="btn ${b.cls||''}" data-i="${i}">${esc(b.label)}</button>`).join('')}</div>`:''}</div>`;
     document.body.appendChild(ov);
-    const close=v=>{ov.remove();res(v)};
+    let unreg=()=>{};
+    const close=v=>{unreg();ov.remove();res(v)};
+    unreg=addLayer(()=>close(null));
     ov.addEventListener('click',e=>{
       if(e.target===ov)return close(null);
       const v=e.target.closest('[data-v]');if(v)return close(v.dataset.v);
@@ -532,7 +811,9 @@ function memoEditor(item,title){
     const grid=$('.phs',ov);
     const draw=()=>{grid.innerHTML=item.photos.map(id=>`<button class="ph" data-pid="${id}"><img alt=""></button>`).join('');$$('.ph',grid).forEach(b=>photoURL(b.dataset.pid).then(u=>{$('img',b).src=u}))};
     draw();
-    const done=()=>{item.memo=$('#mm',ov).value;save();ov.remove();res()};
+    let unreg=()=>{};
+    const done=()=>{unreg();item.memo=$('#mm',ov).value;save();ov.remove();res()};
+    unreg=addLayer(done);
     ov.addEventListener('click',async e=>{
       if(e.target===ov)return done();
       const m=e.target.closest('[data-m]');
@@ -550,10 +831,11 @@ function viewPhoto(id,item,after){
   const v=document.createElement('div');v.className='pv';
   v.innerHTML=`<img alt=""><div class="pvb"><button class="btn danger" data-x="del">この写真を削除</button><button class="btn" data-x="close">とじる</button></div>`;
   document.body.appendChild(v);photoURL(id).then(u=>{$('img',v).src=u});
+  const unreg=addLayer(()=>v.remove());
   v.addEventListener('click',async e=>{
     const x=e.target.closest('[data-x]');
-    if(x&&x.dataset.x==='del'){if(await confirmDlg('この写真を削除しますか？','削除',true)){item.photos=item.photos.filter(p=>p!==id);delPhoto(id);save();v.remove();after()}}
-    else if(x||e.target===v)v.remove();
+    if(x&&x.dataset.x==='del'){if(await confirmDlg('この写真を削除しますか？','削除',true)){item.photos=item.photos.filter(p=>p!==id);delPhoto(id);save();unreg();v.remove();after()}}
+    else if(x||e.target===v){unreg();v.remove()}
   });
 }
 
@@ -726,6 +1008,46 @@ async function exportPdf(ch){
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
+/* ---------- 画像で保存 ---------- */
+async function exportImage(ch){
+  toast('画像を作っています…');
+  try{
+    const isC=ch.type==='circle',used=[...new Set(ch.s)].filter(v=>v).sort((a,b)=>a-b);
+    let z,W,chartH,ox;
+    if(isC){z=Math.max(10,Math.min(40,Math.floor(2600/2/(ch.rings.length+.8))));W=Math.max(900,Math.ceil(2*(ch.rings.length+.8)*z)+120);chartH=Math.ceil(2*(ch.rings.length+.8)*z)+20}
+    else{z=Math.max(10,Math.min(44,Math.floor(3000/(ch.cols+3.4)),Math.floor(14000/(ch.rows+8))));W=Math.max(900,Math.ceil((ch.cols+3.4)*z)+80);chartH=ch.rows*z+70;ox=(W-ch.cols*z)/2}
+    const fs=Math.max(14,Math.min(z*.5,28)),G=z*1.7,M=50,legRows=Math.ceil(used.length/2);
+    const H=M+120+chartH+(used.length?70+legRows*62:0)+60;
+    const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='top';x.textAlign='left';
+    let y=M;
+    x.fillStyle=INK;x.font='bold 44px '+FONT;x.fillText(ch.title,M,y);y+=62;
+    x.fillStyle='#7a7280';x.font='26px '+FONT;
+    x.fillText(isC?`円形　${ch.rings.length}周`:`${ch.cols}目 × ${ch.rows}段　${ch.round?'輪編み':'往復編み'}`,M,y);y+=58;
+    if(isC){paintCircle(x,ch,z,W/2,y+chartH/2,{numbers:true,fs});x.textAlign='left';x.textBaseline='top'}
+    else{paintCells(x,ch,z,ox,y,ch.rows-1,0,ch.rows-1,0,ch.cols-1);paintNumbers(x,ch,z,ox,y,ch.rows-1,0,ch.rows-1,G,fs);paintColNumbers(x,ch,z,ox,y+ch.rows*z+8,fs);x.textAlign='left';x.textBaseline='top'}
+    y+=chartH+30;
+    if(used.length){
+      x.fillStyle=INK;x.font='bold 28px '+FONT;x.fillText('記号の見かた',M,y);y+=48;
+      used.forEach((id,i)=>{
+        const cx=M+(i%2)*((W-2*M)/2),cy=y+Math.floor(i/2)*62;
+        x.fillStyle='#fffdf8';x.fillRect(cx,cy,50,50);x.strokeStyle='#cfc6b8';x.lineWidth=1.5;x.strokeRect(cx,cy,50,50);
+        x.strokeStyle=INK;x.lineWidth=4;x.lineCap='round';x.lineJoin='round';SYM_BY_ID[id].d(x,cx,cy,50);
+        x.fillStyle=INK;x.font='28px '+FONT;x.fillText(SYM_BY_ID[id].name,cx+68,cy+9);
+      });
+    }
+    const blob=await new Promise(res=>c.toBlob(res,'image/png'));
+    if(!blob)throw new Error('toBlob');
+    await saveBlob(blob,safeName(ch.title)+'.png');
+  }catch(e){console.error(e);toast('画像を作れませんでした')}
+}
+/* 左右ペアの記号（右上↔左上 など） */
+const MIRROR_PAIR=(()=>{
+  const by={},m={};SYMS.forEach(s=>{if(!(s.name in by))by[s.name]=s.id});
+  SYMS.forEach(s=>{if(/[右左]/.test(s.name)){const n=s.name.replace(/[右左]/g,q=>q==='右'?'左':'右');if(by[n]!=null&&by[n]!==s.id)m[s.id]=by[n]}});
+  return m;
+})();
+
 /* ---------- 画面（編み図／カウンター／せってい） ---------- */
 const S={tab:'charts',fo:{charts:null,counters:null}};
 const main=$('#main');
@@ -737,7 +1059,7 @@ const KIND={
 };
 function render(){
   $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));
-  main.innerHTML=S.tab==='settings'?settingsHTML():listHTML(S.tab);
+  main.innerHTML=S.tab==='settings'?settingsHTML():S.tab==='timer'?timerHTML():listHTML(S.tab);
 }
 const SORTS={upd_desc:'更新が新しい順',upd_asc:'更新が古い順',name_asc:'名前順（あ→ん）',name_desc:'名前順（ん→あ）'};
 function sortCharts(items){
@@ -875,7 +1197,11 @@ main.addEventListener('click',async e=>{
   }
   else if(a==='newchart'){
     const r=await newChartDlg();
-    if(r){const ch=r.shape==='circle'?newCircleChart({title:r.title,rings:r.rings,folderId:S.fo.charts}):newChart({...r,folderId:S.fo.charts});DB.charts.push(ch);save();render();openEditor(ch.id)}
+    if(r&&r.shape==='text'){
+      if(!r.rows.length){toast('文字から編み図を作れませんでした');return}
+      const ch=buildFromRows(r.rows,{title:r.title,shape:r.tshape,rtl:r.rtl,folderId:S.fo.charts});
+      DB.charts.push(ch);save();render();openEditor(ch.id);
+    }else if(r){const ch=r.shape==='circle'?newCircleChart({title:r.title,rings:r.rings,folderId:S.fo.charts}):newChart({...r,folderId:S.fo.charts});DB.charts.push(ch);save();render();openEditor(ch.id)}
   }
   else if(a==='sample'){
     const ch=newChart({title:'サンプル：2目ゴム編み',cols:12,rows:8,round:false,folderId:S.fo.charts});
@@ -905,6 +1231,7 @@ main.addEventListener('click',async e=>{
 });
 main.addEventListener('change',e=>{
   if(e.target.id==='awake'){DB.prefs.awake=e.target.checked;save();wake()}
+  if(e.target.id==='awakeal'){DB.prefs.awakeAl=e.target.checked;save();wake()}
 });
 $('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.t;render()});
 
@@ -912,10 +1239,18 @@ async function newChartDlg(){
   return modal({title:'新しい編み図',
     html:`<label class="fld">なまえ<input id="f-title" type="text" placeholder="例：ゆるっと靴下 つま先"></label>
       <div class="fld">かたち</div>
-      <div class="radios" style="margin-bottom:12px"><label><input type="radio" name="sh" value="grid" checked>四角</label><label><input type="radio" name="sh" value="circle">円形（まるい）</label></div>
+      <div class="radios" style="margin-bottom:12px"><label><input type="radio" name="sh" value="grid" checked>四角</label><label><input type="radio" name="sh" value="circle">円形（まるい）</label><label><input type="radio" name="sh" value="text">文字から作る</label></div>
       <div id="g-grid"><div class="two"><label class="fld">目数（よこ）<input id="f-cols" type="number" inputmode="numeric" value="20" min="1" max="80"></label>
       <label class="fld">段数（たて）<input id="f-rows" type="number" inputmode="numeric" value="20" min="1" max="300"></label></div>
       <label class="chk"><input type="checkbox" id="f-round"> 輪編み（すべての段を表から見て編む）</label></div>
+      <div id="g-text" style="display:none">
+        <label class="fld">段ごとの書き方<textarea id="f-text" style="min-height:130px" placeholder="1段目　細編み7　くさり6　こまあみ10&#10;2段目　(細編み1 増し目1)×6&#10;3段目　長編み12"></textarea></label>
+        <div class="fld">できあがりのかたち</div>
+        <div class="radios" style="margin-bottom:8px"><label><input type="radio" name="tsh" value="grid" checked>四角</label><label><input type="radio" name="tsh" value="circle">円形</label></div>
+        <label class="chk"><input type="checkbox" id="f-rtl" checked> 1つ目を右はしから並べる（編む向き）</label>
+        <div id="f-prev" class="prev">書くと、ここにようすが出ます</div>
+        <details class="words"><summary>つかえる言葉（ひらがな・カタカナ・漢字どれでも）</summary><div id="f-words"></div></details>
+      </div>
       <div id="g-circle" style="display:none"><div class="two"><label class="fld">周の数<input id="f-rings" type="number" inputmode="numeric" value="6" min="1" max="40"></label>
       <label class="fld">1周目の目数<input id="f-first" type="number" inputmode="numeric" value="6" min="1" max="200"></label></div>
       <label class="fld">1周ごとにふえる目数<input id="f-inc" type="number" inputmode="numeric" value="6" min="0" max="60"></label>
@@ -923,6 +1258,10 @@ async function newChartDlg(){
     buttons:[{label:'キャンセル',cancel:true},{label:'つくる',val:1,cls:'primary'}],
     collect:ov=>{
       const title=$('#f-title',ov).value.trim()||'無題の編み図',shape=$('input[name=sh]:checked',ov).value;
+      if(shape==='text'){
+        const p=parseKnitText($('#f-text',ov).value);
+        return {shape:'text',title,rows:p.rows,tshape:$('input[name=tsh]:checked',ov).value,rtl:$('#f-rtl',ov).checked};
+      }
       if(shape==='circle'){
         const n=clamp(parseInt($('#f-rings',ov).value)||6,1,40),first=clamp(parseInt($('#f-first',ov).value)||6,1,200),inc=clamp(parseInt($('#f-inc',ov).value)||0,0,60);
         return {shape,title,rings:Array.from({length:n},(_,i)=>clamp(first+inc*i,1,200))};
@@ -930,18 +1269,44 @@ async function newChartDlg(){
       return {shape,title,cols:clamp(parseInt($('#f-cols',ov).value)||20,1,80),rows:clamp(parseInt($('#f-rows',ov).value)||20,1,300),round:$('#f-round',ov).checked};
     },
     onOpen:ov=>{setTimeout(()=>$('#f-title',ov).focus(),60);
-      ov.addEventListener('change',e=>{if(e.target.name==='sh'){const c=e.target.value==='circle';$('#g-grid',ov).style.display=c?'none':'';$('#g-circle',ov).style.display=c?'':'none'}})}});
+      const okb=$('.dbtns .btn.primary',ov);
+      const upd=()=>{
+        const sh=$('input[name=sh]:checked',ov).value;
+        $('#g-grid',ov).style.display=sh==='grid'?'':'none';$('#g-circle',ov).style.display=sh==='circle'?'':'none';$('#g-text',ov).style.display=sh==='text'?'':'none';
+        let ok=true;
+        if(sh==='text'){
+          const p=parseKnitText($('#f-text',ov).value),tsh=$('input[name=tsh]:checked',ov).value,pv=$('#f-prev',ov);
+          if(!p.rows.length){pv.className='prev';pv.textContent='書くと、ここにようすが出ます';ok=false}
+          else{
+            const lens=p.rows.map(r=>r.length),mx=Math.max(...lens);let msg=`${p.rows.length}${tsh==='circle'?'周':'段'}　目数：${lens.slice(0,12).join('・')}${lens.length>12?'…':''}`;
+            let bad='';
+            if(tsh==='grid'&&mx>80){bad=`1段が${mx}目あります。四角は80目までです。円形にするか、段を分けてください。`;ok=false}
+            if(p.rows.length>300){bad='段が多すぎます（300段まで）';ok=false}
+            if(tsh==='grid'&&!bad&&new Set(lens).size>1)msg+='\n目数がちがう段は、あまりが空のマスになります';
+            if(p.unknown.length)msg+=`\nわからない言葉：${p.unknown.slice(0,8).join('、')}${p.unknown.length>8?'…':''}（グレーの「目なし」になります）`;
+            if(bad)msg+='\n'+bad;
+            pv.className='prev'+(bad?' bad':p.unknown.length?' warn':' good');pv.textContent=msg;
+          }
+        }
+        okb.disabled=!ok;
+      };
+      ov.addEventListener('change',upd);ov.addEventListener('input',upd);
+      const words=[...new Set(SYMS.map(s=>s.id))].map(id=>{const s=SYM_BY_ID[id],ex=(ALIAS_EXTRA[id]||[]).filter(a=>!/[a-z0-9]/i.test(a)).slice(0,3);return s.name+(ex.length?`（${ex.join('・')}）`:'')});
+      $('#f-words',ov).textContent=words.join('、')+'。　くり返しは「(細編み1 くさり1)×3」のように書けます。';
+      upd();
+    }});
 }
 function removeChart(ch){DB.charts=DB.charts.filter(c=>c!==ch);dropPhotos(ch.photos);DB.counters.forEach(k=>{if(k.chartId===ch.id)k.chartId=null});save()}
 function removeCounter(k){DB.counters=DB.counters.filter(x=>x!==k);dropPhotos(k.photos);save()}
 async function chartMenu(id){
   const ch=DB.charts.find(c=>c.id===id);if(!ch)return;
-  const v=await sheet(ch.title,[{v:'ren',label:'名前を変える'},{v:'memo',label:'メモ・写真'},{v:'mv',label:'フォルダを移す'},{v:'dup',label:'コピーをつくる'},{v:'pdf',label:'PDFにする'},{v:'exp',label:'この編み図だけ書き出す',sub:'ほかの人に送る用のファイル'},{v:'del',label:'削除',danger:true}]);
+  const v=await sheet(ch.title,[{v:'ren',label:'名前を変える'},{v:'memo',label:'メモ・写真'},{v:'mv',label:'フォルダを移す'},{v:'dup',label:'コピーをつくる'},{v:'pdf',label:'PDFにする'},{v:'img',label:'画像で保存'},{v:'exp',label:'この編み図だけ書き出す',sub:'ほかの人に送る用のファイル'},{v:'del',label:'削除',danger:true}]);
   if(v==='ren'){const n=await ask('編み図の名前',{value:ch.title});if(n&&n.trim()){ch.title=n.trim();ch.updated=Date.now();save();render()}}
   else if(v==='memo'){await memoEditor(ch,ch.title+' のメモ・写真');ch.updated=Date.now();save();render()}
   else if(v==='mv'){await moveItem('charts',ch);render()}
   else if(v==='dup'){const c2=JSON.parse(JSON.stringify(ch));c2.id=uid();c2.title=ch.title+' のコピー';c2.updated=Date.now();c2.photos=await clonePhotos(ch.photos);DB.charts.push(c2);save();render()}
   else if(v==='pdf')exportPdf(ch);
+  else if(v==='img')exportImage(ch);
   else if(v==='exp'){toast('書き出しています…');saveBlob(await exportJSON({folders:[],cfolders:[],charts:[{...ch,folderId:null}],counters:DB.counters.filter(k=>k.chartId===ch.id)}),safeName(ch.title)+'.json')}
   else if(v==='del'&&await confirmDlg(`「${ch.title}」を削除しますか？`,'削除',true)){removeChart(ch);render()}
 }
@@ -1052,11 +1417,11 @@ async function counterMenu(id){
 }
 
 async function symOrderEditor(){
-  const lists={k:symsOf('k').map(s=>s.id),c:symsOf('c').map(s=>s.id)};let cur='k',last=null;
+  const lists={k:symsOf('k').map(s=>s.id),x:symsOf('x').map(s=>s.id),c:symsOf('c').map(s=>s.id)};let cur='k',last=null;
   await modal({title:'記号の並び順',
-    html:`<div class="seg"><button data-seg="k">棒針</button><button data-seg="c">かぎ針</button></div><div id="sl" class="slist"></div>`,
+    html:`<div class="seg"><button data-seg="k">棒針</button><button data-seg="x">交差ほか</button><button data-seg="c">かぎ針</button></div><div id="sl" class="slist"></div>`,
     buttons:[{label:'キャンセル',cancel:true},{label:'初期の順に戻す',val:'reset'},{label:'保存',val:'save',cls:'primary'}],
-    collect:(ov,val)=>{if(val==='reset')delete DB.prefs.symOrder;else DB.prefs.symOrder=[...lists.k,...lists.c];save();toast(val==='reset'?'初期の順に戻しました':'並び順を保存しました');return val},
+    collect:(ov,val)=>{if(val==='reset')delete DB.prefs.symOrder;else DB.prefs.symOrder=[...lists.k,...lists.x,...lists.c];save();toast(val==='reset'?'初期の順に戻しました':'並び順を保存しました');return val},
     onOpen:ov=>{
       const draw=()=>{
         $$('[data-seg]',ov).forEach(b=>b.classList.toggle('on',b.dataset.seg===cur));
@@ -1141,11 +1506,148 @@ async function symOrderEditor(){
 let wl=null;
 async function wake(){
   try{
-    if(DB.prefs.awake&&'wakeLock' in navigator&&!document.hidden){if(!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}
+    if((DB.prefs.awake||(DB.alarms&&DB.alarms.length&&DB.prefs.awakeAl!==false))&&'wakeLock' in navigator&&!document.hidden){if(!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}
     else if(wl){await wl.release();wl=null}
   }catch(e){wl=null}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+
+/* ---------- タイマー・通知・ゲージ計算 ---------- */
+const pad2=n=>String(n).padStart(2,'0');
+const tmElapsed=()=>{tmInit();return DB.timer.acc+(DB.timer.start?Date.now()-DB.timer.start:0)};
+const fmtHMS=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/3600)+':'+pad2(Math.floor(s%3600/60))+':'+pad2(s%60)};
+function fmtDur(ms){if(ms<60000)return Math.max(1,Math.round(ms/1000))+'秒';const m=Math.round(ms/60000),h=Math.floor(m/60);return h?`${h}時間${m%60?m%60+'分':''}`:`${m}分`}
+function fmtRem(ms){const s=Math.ceil(Math.max(0,ms)/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;return h?`${h}時間${m}分`:m?`${m}分${pad2(ss)}秒`:`${ss}秒`}
+function fmtClock(t){const d=new Date(t),n=new Date();return (d.toDateString()===n.toDateString()?'':(d.getMonth()+1)+'/'+d.getDate()+' ')+d.getHours()+':'+pad2(d.getMinutes())}
+const notifState=()=>('Notification' in window)?Notification.permission:'na';
+function timerHTML(){
+  tmInit();
+  const t=DB.timer,run=!!t.start,el=tmElapsed(),total=t.log.reduce((a,x)=>a+x.ms,0);
+  const al=DB.alarms.slice().sort((a,b)=>a.at-b.at),ns=notifState(),now=Date.now();
+  const nsh=ns==='granted'?'<p class="hint" style="margin:6px 0">✓ システム通知：オン</p>'
+    :ns==='default'?'<button class="btn block" data-tm="perm">システム通知を許可する</button>'
+    :ns==='denied'?'<p class="hint" style="margin:6px 0">システム通知がオフです。スマホの設定で、このアプリの通知を許可してください。</p>'
+    :'<p class="hint" style="margin:6px 0">この環境では、アプリの画面内のお知らせ（音とバイブ）だけ使えます。</p>';
+  return `<h1>⏱ タイマー</h1>
+  <div class="card sec tmcard"><div class="tm-lab">編んでいる時間</div><div class="tm-big ${run?'run':''}" id="tm-big">${fmtHMS(el)}</div>
+    <div class="tm-btns"><button class="btn primary tm-go" data-tm="toggle">${run?'■ 停止':el>0?'▶ 再開':'▶ 開始'}</button><button class="btn" data-tm="reset" ${el>0||run?'':'disabled'}>リセット</button></div>
+    <button class="btn block" data-tm="save" ${el>0||run?'':'disabled'}>この時間を記録する</button>
+    <p class="hint" style="margin:8px 0 0">${run?'計っています。アプリを閉じても、時間は進み続けます。':'「記録する」で、下の一覧に残せます。'}</p></div>
+  <div class="card sec"><h3 style="margin-top:0">🔔 通知（アラーム）</h3>
+    <div class="chips"><button class="chipb" data-tm="q" data-min="10">10分後</button><button class="chipb" data-tm="q" data-min="30">30分後</button><button class="chipb" data-tm="q" data-min="60">1時間後</button><button class="chipb" data-tm="newal">時間を決める</button></div>
+    ${al.map(a=>`<div class="alr"><div class="al-t"><b>${fmtClock(a.at)}</b>${a.label?`<small>${esc(a.label)}</small>`:''}</div><span class="tm-rem" data-at="${a.at}">あと ${fmtRem(a.at-now)}</span><button class="ib sm" data-tm="acan" data-id="${a.id}" aria-label="取り消す">✕</button></div>`).join('')}
+    ${al.length?'':'<p class="hint" style="margin:6px 0">セットした通知はありません。</p>'}
+    ${nsh}
+    <label class="row" style="padding:6px 0"><span><b>待っている間は画面を消さない</b></span><span class="sw-t"><input type="checkbox" id="awakeal" ${DB.prefs.awakeAl!==false?'checked':''}><i></i></span></label>
+    <p class="hint" style="margin:0">アプリを開いたままにしておくと確実に鳴ります。画面を閉じたり、ほかのアプリを使っていると、遅れたり鳴らないことがあります。大事な時間は、スマホの時計アプリも使うと安心です。</p></div>
+  <div class="card sec"><h3 style="margin-top:0">📏 ゲージ計算</h3><p style="margin:0 0 4px">10cmの目数・段数から、作りたい大きさの目数・段数を計算します。</p><button class="btn block" data-tm="gauge">ゲージ計算を開く</button></div>
+  <div class="card sec"><h3 style="margin-top:0">🕒 編んだ時間の記録</h3>
+    ${t.log.length?`<div class="tm-total">ぜんぶで ${fmtDur(total)}</div>`:'<p class="hint" style="margin:0">まだ記録がありません。</p>'}
+    ${t.log.slice().reverse().map(x=>`<div class="alr"><div class="al-t"><b>${fmtDur(x.ms)}</b><small>${fmtClock(x.t)}${x.note?'　'+esc(x.note):''}</small></div><button class="ib sm" data-tm="ldel" data-id="${x.id}" aria-label="消す">✕</button></div>`).join('')}</div>`;
+}
+let ringing=false,audioCtx=null,beepT=0;
+function unlockAudio(){try{if(!audioCtx){const A=window.AudioContext||window.webkitAudioContext;if(A)audioCtx=new A()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume()}catch(e){}}
+addEventListener('pointerdown',unlockAudio,{passive:true});
+function beep(){
+  try{if(!audioCtx)return;const t=audioCtx.currentTime;
+  [0,.25,.5].forEach(d=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.35,t+d+.02);g.gain.linearRampToValueAtTime(0,t+d+.2);o.connect(g);g.connect(audioCtx.destination);o.start(t+d);o.stop(t+d+.22)})}catch(e){}
+}
+function sysNotify(title,body){
+  try{
+    if(!('Notification' in window)||Notification.permission!=='granted')return;
+    const o={body,icon:'icon-192.png',badge:'icon-192.png',tag:'kochan-alarm',renotify:true,vibrate:[300,150,300,150,300]};
+    if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>{if(r)r.showNotification(title,o);else new Notification(title,o)}).catch(()=>{});
+    else new Notification(title,o);
+  }catch(e){}
+}
+async function ring(list){
+  const now=Date.now();
+  const msg=list.map(a=>(a.label||'時間になりました')+(now-a.at>60000?`（${fmtClock(a.at)}の予定）`:'')).join('\n');
+  if(document.hidden)sysNotify('🧶 こうちゃんと編み物',msg);
+  ringing=true;beep();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}
+  beepT=setInterval(()=>{beep();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}},2500);
+  await modal({title:'⏰ 時間です',html:`<p style="font-size:18px;white-space:pre-wrap;text-align:center;margin:8px 0">${esc(msg)}</p>`,buttons:[{label:'とめる',val:true,cls:'primary'}]});
+  clearInterval(beepT);ringing=false;
+}
+function tmTick(){
+  tmInit();const now=Date.now();
+  const due=DB.alarms.filter(a=>a.at<=now);
+  if(due.length&&!ringing){DB.alarms=DB.alarms.filter(a=>a.at>now);save(true);wake();if(S.tab==='timer')render();ring(due)}
+  if(S.tab==='timer'){
+    const b=$('#tm-big');if(b)b.textContent=fmtHMS(tmElapsed());
+    $$('.tm-rem').forEach(e=>{e.textContent='あと '+fmtRem(+e.dataset.at-now)});
+  }
+}
+setInterval(tmTick,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tmTick()});
+function addAlarm(at,label){
+  tmInit();DB.alarms.push({id:uid(),at,label:label||''});save(true);wake();
+  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().then(()=>{if(S.tab==='timer')render()}).catch(()=>{})}catch(e){}
+  toast(`${fmtClock(at)} に知らせます`);render();
+}
+async function alarmDlg(){
+  const d=new Date(Date.now()+30*60000),hm=pad2(d.getHours())+':'+pad2(d.getMinutes());
+  const r=await modal({title:'通知をセット',
+    html:`<label class="fld">しかた<select id="a-mode"><option value="rel">○時間○分後に知らせる</option><option value="abs">時刻を決めて知らせる</option></select></label>
+    <div id="a-rel" class="two"><label class="fld">時間<input id="a-h" type="number" inputmode="numeric" value="0" min="0" max="23"></label><label class="fld">分<input id="a-m" type="number" inputmode="numeric" value="30" min="0" max="59"></label></div>
+    <div id="a-abs" style="display:none"><label class="fld">時刻<input id="a-t" type="time" value="${hm}"></label></div>
+    <label class="fld">ひとこと（なくてもOK）<input id="a-l" type="text" placeholder="例：休けい／10段編んだら"></label>`,
+    buttons:[{label:'キャンセル',cancel:true},{label:'セット',val:1,cls:'primary'}],
+    onOpen:ov=>{const m=$('#a-mode',ov);m.addEventListener('change',()=>{$('#a-rel',ov).style.display=m.value==='rel'?'':'none';$('#a-abs',ov).style.display=m.value==='abs'?'':'none'})},
+    collect:ov=>({mode:$('#a-mode',ov).value,h:parseInt($('#a-h',ov).value)||0,m:parseInt($('#a-m',ov).value)||0,t:$('#a-t',ov).value,l:$('#a-l',ov).value.trim()})});
+  if(!r)return;
+  let at;
+  if(r.mode==='rel'){const mins=r.h*60+r.m;if(mins<=0){toast('1分以上にしてください');return}at=Date.now()+mins*60000}
+  else{
+    const mm=/^(\d{1,2}):(\d{2})$/.exec(r.t||'');if(!mm){toast('時刻を入れてください');return}
+    const x=new Date();x.setHours(+mm[1],+mm[2],0,0);if(x.getTime()<=Date.now()+1000)x.setDate(x.getDate()+1);at=x.getTime();
+  }
+  addAlarm(at,r.l);
+}
+async function gaugeDlg(){
+  const g=DB.prefs.gauge||{s:22,r:30};
+  await modal({title:'📏 ゲージ計算',
+    html:`<p class="hint" style="margin:0 0 8px">編み地を10cm四方で測って、目数と段数を入れます。</p>
+    <div class="two"><label class="fld">10cmの目数<input id="g-s" type="number" inputmode="decimal" step="0.5" value="${g.s}"></label><label class="fld">10cmの段数<input id="g-r" type="number" inputmode="decimal" step="0.5" value="${g.r}"></label></div>
+    <h4>作りたい大きさ → 目数・段数</h4>
+    <div class="two"><label class="fld">よこ（cm）<input id="g-w" type="number" inputmode="decimal" step="0.5" value="30"></label><label class="fld">たて（cm）<input id="g-h" type="number" inputmode="decimal" step="0.5" value="40"></label></div>
+    <div class="gres" id="g-o1"></div>
+    <h4>目数・段数 → 大きさ</h4>
+    <div class="two"><label class="fld">目数<input id="g-n" type="number" inputmode="numeric" value="60"></label><label class="fld">段数<input id="g-m" type="number" inputmode="numeric" value="80"></label></div>
+    <div class="gres" id="g-o2"></div>`,
+    buttons:[{label:'とじる',val:1,cls:'primary'}],
+    onOpen:ov=>{
+      const v=id=>parseFloat($(id,ov).value)||0;
+      const calc=()=>{
+        const gs=v('#g-s'),gr=v('#g-r');
+        DB.prefs.gauge={s:gs||g.s,r:gr||g.r};save();
+        if(gs<=0||gr<=0){$('#g-o1',ov).textContent=$('#g-o2',ov).textContent='ゲージを入れてください';return}
+        const w=v('#g-w'),h=v('#g-h'),n=v('#g-n'),m=v('#g-m');
+        $('#g-o1',ov).innerHTML=`よこ ${w}cm ＝ <b>${Math.round(w*gs/10)}目</b><br>たて ${h}cm ＝ <b>${Math.round(h*gr/10)}段</b>`;
+        $('#g-o2',ov).innerHTML=`${n}目 ＝ よこ <b>${Math.round(n/gs*100)/10}cm</b><br>${m}段 ＝ たて <b>${Math.round(m/gr*100)/10}cm</b>`;
+      };
+      ov.addEventListener('input',calc);calc();
+    }});
+}
+main.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-tm]');if(!b)return;
+  tmInit();const t=DB.timer,a=b.dataset.tm,now=Date.now();
+  if(a==='toggle'){if(t.start){t.acc+=now-t.start;t.start=null}else t.start=now;save(true);render()}
+  else if(a==='reset'){if(tmElapsed()<1000||await confirmDlg('0に戻します。記録していない時間は消えます。','リセット',true)){t.acc=0;t.start=null;save(true);render()}}
+  else if(a==='save'){
+    const ms=tmElapsed();if(ms<1000){toast('1秒以上たってから記録できます');return}
+    const n=await ask(`${fmtDur(ms)} を記録します`,{placeholder:'ひとこと（作品名など。なくてもOK）',ok:'記録する'});
+    if(n===null)return;
+    const cur=tmElapsed();t.log.push({id:uid(),t:Date.now(),ms:cur,note:n.trim()});if(t.log.length>500)t.log.shift();
+    t.acc=0;t.start=null;save(true);toast('記録しました');render();
+  }
+  else if(a==='ldel'){if(await confirmDlg('この記録を消しますか？','消す',true)){t.log=t.log.filter(x=>x.id!==b.dataset.id);save(true);render()}}
+  else if(a==='q'){addAlarm(now+(+b.dataset.min)*60000,'')}
+  else if(a==='newal'){alarmDlg()}
+  else if(a==='acan'){DB.alarms=DB.alarms.filter(x=>x.id!==b.dataset.id);save(true);wake();render()}
+  else if(a==='perm'){try{await Notification.requestPermission()}catch(e){}render()}
+  else if(a==='gauge'){gaugeDlg()}
+});
 
 /* ---------- エディタ ---------- */
 function openEditor(id){
@@ -1159,7 +1661,7 @@ function openEditor(id){
    <div class="ed-bottom"></div>`;
   document.body.appendChild(el);
   const cv=$('canvas',el),ctx=cv.getContext('2d'),wrap=$('.ed-canvas',el),bottom=$('.ed-bottom',el);
-  let mode='paint',tool={k:'sym',v:2},ptab='k',z=28,ox=0,oy=0,vw=0,vh=0,raf=0,inited=false;
+  let mode='paint',tool={k:'sym',v:2},fillMode='cell',lastRow=-1,ptab='k',z=28,ox=0,oy=0,vw=0,vh=0,raf=0,inited=false;
   const undo=[];let stroke=null,lastCell=null;
   const G=()=>z*1.7;
 
@@ -1224,10 +1726,20 @@ function openEditor(id){
     if(px>=ox&&px<gx||px>=gx+ch.cols*z&&px<gx+ch.cols*z+g)return {t:'gutter',r};
     return null;
   }
-  function applyCell(r,c){
+  function setCellAt(r,c){
     const i=cellIdx(ch,r,c);let ns=ch.s[i],nc=ch.c[i];
     if(tool.k==='sym')ns=tool.v;else if(tool.k==='col')nc=tool.v;else{ns=0;nc=0}
     if(ns!==ch.s[i]||nc!==ch.c[i]){stroke.push([i,ch.s[i],ch.c[i]]);ch.s[i]=ns;ch.c[i]=nc;req()}
+  }
+  const rowLen=r=>isC?ch.rings[r]:ch.cols;
+  function applyCell(r,c){
+    if(fillMode==='row'){if(r===lastRow)return;lastRow=r;for(let k=0,n=rowLen(r);k<n;k++)setCellAt(r,k)}
+    else setCellAt(r,c);
+  }
+  function toolLabel(){return tool.k==='sym'?SYM_BY_ID[tool.v].name:tool.k==='col'?(tool.v?COLOR_NAMES[tool.v]+'の色':'色なし'):'空'}
+  function fillRow(r,asErase){
+    const save=tool;if(asErase)tool={k:'erase'};
+    stroke=[];for(let k=0,n=rowLen(r);k<n;k++)setCellAt(r,k);endStroke();tool=save;
   }
   function lineCells(a,b,fn){
     let x0=a.c,y0=a.r;const x1=b.c,y1=b.r,dx=Math.abs(x1-x0),dy=Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let err=dx-dy;
@@ -1235,7 +1747,7 @@ function openEditor(id){
   }
   function endStroke(){
     if(stroke&&stroke.length){undo.push({k:'cells',l:stroke});if(undo.length>80)undo.shift();touched()}
-    stroke=null;lastCell=null;
+    stroke=null;lastCell=null;lastRow=-1;
   }
   cv.addEventListener('pointerdown',e=>{
     try{cv.setPointerCapture(e.pointerId)}catch(_){}
@@ -1289,7 +1801,7 @@ function openEditor(id){
     if(was&&was.timer)clearTimeout(was.timer);
     if(was&&was.type==='ptap'&&!was.moved&&(DB.prefs.input||'touch')==='touch'){stroke=[];applyCell(was.pcell.r,was.pcell.c);endStroke()}
     if(was&&was.type==='paint'){endStroke()}
-    if(was&&was.type==='gutter'&&!was.moved){rowNote(was.h.r)}
+    if(was&&was.type==='gutter'&&!was.moved){rowMenu(was.h.r)}
     if(was&&was.type==='pinch'&&P.size===1){const p=[...P.values()][0];gs={type:'pan',sx:p.x,sy:p.y,ox0:ox,oy0:oy,moved:true,h:null};return}
     if(P.size===0)gs=null;
   };
@@ -1297,6 +1809,16 @@ function openEditor(id){
   cv.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e);if(e.ctrlKey||e.metaKey)zoomAt(e.deltaY<0?1.1:.9,p.x,p.y);else{ox-=e.deltaX;oy-=e.deltaY;clampPan();req()}},{passive:false});
 
   /* --- 行メモ・メモ --- */
+  async function rowMenu(r){
+    const n=r+1,u=isC?'周':'段',lab=toolLabel();
+    const items=[{v:'note',label:`${n}${u}目のメモ`,sub:ch.notes[n]||'メモを書く・直す'}];
+    if(tool.k!=='erase')items.push({v:'fill',label:`この${u}を「${lab}」でうめる`,sub:`${rowLen(r)}目ぶん、まとめて入れます`});
+    items.push({v:'clr',label:`この${u}を空にする`});
+    const v=await sheet(`${n}${u}目`,items);
+    if(v==='note')return rowNote(r);
+    if(v==='fill'){fillRow(r,false);panel()}
+    else if(v==='clr'){fillRow(r,true)}
+  }
   async function rowNote(r){
     const n=r+1;
     const v=await ask(`${n}段目のメモ`,{value:ch.notes[n]||'',multiline:true,placeholder:'例：ここから減らし目をはじめる'});
@@ -1315,12 +1837,13 @@ function openEditor(id){
   /* --- 下のパネル --- */
   function panel(){
     if(mode==='paint'){
-      const tabs=`<div class="ptabs"><button class="${ptab==='k'?'on':''}" data-p="tab-k">棒針</button><button class="${ptab==='c'?'on':''}" data-p="tab-c">かぎ針</button><button class="${ptab==='col'?'on':''}" data-p="tab-col">色</button><button class="${tool.k==='erase'?'on':''}" data-p="erase">消しゴム</button></div>`;
+      const tabs=`<div class="ptabs"><button class="${ptab==='k'?'on':''}" data-p="tab-k">棒針</button><button class="${ptab==='x'?'on':''}" data-p="tab-x">交差ほか</button><button class="${ptab==='c'?'on':''}" data-p="tab-c">かぎ針</button><button class="${ptab==='col'?'on':''}" data-p="tab-col">色</button><button class="${tool.k==='erase'?'on':''}" data-p="erase">消しゴム</button></div>`;
       const items=ptab!=='col'
         ?symsOf(ptab).map(s=>`<button class="pt ${tool.k==='sym'&&tool.v===s.id?'on':''}" data-p="sym" data-v="${s.id}"><img src="${iconURL(s.id)}" alt=""><span>${s.name}</span></button>`).join('')
         :COLORS.map((c,i)=>`<button class="pt ${tool.k==='col'&&tool.v===i?'on':''}" data-p="col" data-v="${i}">${c?`<i style="background:${c}"></i>`:'<i>なし</i>'}<span>${COLOR_NAMES[i]}</span></button>`).join('');
       const inp=DB.prefs.input||'touch';
-      const inrow=`<div class="inrow"><span>入力</span><div class="seg mini"><button class="${inp==='touch'?'on':''}" data-p="in-touch">タッチ</button><button class="${inp==='long'?'on':''}" data-p="in-long">長押し</button></div><small>${inp==='touch'?'マスをタップで入力／ドラッグで画面移動':'マスを長押し→なぞって入力／ふつうのドラッグで画面移動'}</small></div>`;
+      const fm=fillMode;
+      const inrow=`<div class="inrow"><span>入力</span><div class="seg mini"><button class="${inp==='touch'?'on':''}" data-p="in-touch">タッチ</button><button class="${inp==='long'?'on':''}" data-p="in-long">長押し</button></div><span>入れ方</span><div class="seg mini"><button class="${fm==='cell'?'on':''}" data-p="fm-cell">1マス</button><button class="${fm==='row'?'on':''}" data-p="fm-row">1${isC?'周':'段'}まるごと</button></div></div><div class="inhint">${fm==='row'?`マスをさわると、その${isC?'周':'段'}ぜんぶに入ります`:inp==='touch'?'マスをタップで入力／ドラッグで画面移動':'マスを長押し→なぞって入力／ふつうのドラッグで画面移動'}</div>`;
       bottom.innerHTML=tabs+inrow+`<div class="pal">${items}</div>`;
     }else if(mode==='pan'){
       bottom.innerHTML=`<p class="hint" style="margin:6px 4px">1本指でドラッグして移動、2本指で拡大・縮小できます。段の数字をタップすると、その段のメモを書けます。</p>`;
@@ -1348,7 +1871,8 @@ function openEditor(id){
     if(p){
       const a=p.dataset.p,v=+p.dataset.v;
       if(a==='in-touch'||a==='in-long'){DB.prefs.input=a==='in-long'?'long':'touch';save()}
-      else if(a==='tab-k'){ptab='k'}else if(a==='tab-c'){ptab='c'}else if(a==='tab-col'){ptab='col'}
+      else if(a==='fm-cell'||a==='fm-row'){fillMode=a==='fm-row'?'row':'cell';lastRow=-1}
+      else if(a==='tab-k'){ptab='k'}else if(a==='tab-x'){ptab='x'}else if(a==='tab-c'){ptab='c'}else if(a==='tab-col'){ptab='col'}
       else if(a==='erase'){tool={k:'erase'}}
       else if(a==='sym'){tool={k:'sym',v}}
       else if(a==='col'){tool={k:'col',v}}
@@ -1377,7 +1901,7 @@ function openEditor(id){
   async function ringEditor(){
     const row=(n,i)=>`<div class="prow"><span class="pu rn" style="width:56px">${i+1}周目</span><input type="number" class="pv2" inputmode="numeric" value="${n}" min="1" max="200" style="width:90px"><span class="pu">目</span><button class="ib sm" data-del>✕</button></div>`;
     const renum=ov=>$$('.prow .rn',ov).forEach((s,i)=>s.textContent=(i+1)+'周目');
-    const r=await modal({title:'周ごとの目数',
+    const r=await modal({title:'目数を変える（周ごと）',
       html:`<div id="prows">${ch.rings.map(row).join('')}</div><button class="btn block" data-add>＋ 周を追加</button><p class="hint">減らした周のぶんは消えます（「戻す」で元に戻せます）。</p>`,
       buttons:[{label:'キャンセル',cancel:true},{label:'保存',val:1,cls:'primary'}],
       collect:ov=>$$('.prow .pv2',ov).map(i=>clamp(parseInt(i.value)||0,0,200)).filter(v=>v>0),
@@ -1387,38 +1911,103 @@ function openEditor(id){
       })});
     if(!r||!r.length||r.join()===ch.rings.join())return;
     snap();const old=ch.rings,oo=circOff(ch).slice(),ns=[],nc=[];
-    r.forEach((cnt,i)=>{for(let j=0;j<cnt;j++){const keep=i<old.length&&j<old[i];ns.push(keep?ch.s[oo[i]+j]:1);nc.push(keep?ch.c[oo[i]+j]:0)}});
+    r.forEach((cnt,i)=>{for(let j=0;j<cnt;j++){const keep=i<old.length&&j<old[i];ns.push(keep?ch.s[oo[i]+j]:0);nc.push(keep?ch.c[oo[i]+j]:0)}});
     ch.rings=r;ch.s=ns;ch.c=nc;ch.cols=Math.max(...r);ch.rows=r.length;
     Object.keys(ch.notes).forEach(n=>{if(+n>r.length)delete ch.notes[n]});
     touched();fit();
   }
+  async function editTools(){
+    const u=isC?'周':'段';
+    const v=await sheet('くり返し・置きかえ・反転',[
+      {v:'rep',label:`${u}をくり返しコピーする`,sub:`例：2〜5${u}目を3回くり返す`},
+      {v:'sub',label:'記号をまとめて置きかえる',sub:'例：「細編み」をぜんぶ「中長編み」に'},
+      {v:'mir',label:'左右を反転する',sub:'左右対称の模様をつくるとき'}]);
+    if(v==='rep')await repeatRows();else if(v==='sub')await replaceSyms();else if(v==='mir')await mirrorChart();
+  }
+  async function repeatRows(){
+    const u=isC?'周':'段',n0=ch.rows;
+    const r=await modal({title:`${u}をくり返しコピー`,
+      html:`<div class="two"><label class="fld">はじめ（${u}目）<input id="r-a" type="number" inputmode="numeric" value="1" min="1" max="${n0}"></label><label class="fld">おわり（${u}目）<input id="r-b" type="number" inputmode="numeric" value="${Math.min(n0,2)}" min="1" max="${n0}"></label></div><label class="fld">ぜんぶで何回くり返す？<input id="r-n" type="number" inputmode="numeric" value="3" min="2" max="50"></label><p class="hint">はじめ〜おわりの${u}を、おわりの${u}のすぐ上にコピーして足します。<br>例：2〜5${u}目を「3回」→ 同じ4${u}があと2セット（8${u}）ふえます。</p>`,
+      buttons:[{label:'キャンセル',cancel:true},{label:'コピーする',val:1,cls:'primary'}],
+      collect:ov=>({a:parseInt($('#r-a',ov).value)||0,b:parseInt($('#r-b',ov).value)||0,n:parseInt($('#r-n',ov).value)||0})});
+    if(!r)return;
+    if(r.a<1||r.b>n0||r.a>r.b){toast(`${u}の範囲を確かめてください`);return}
+    if(r.n<2||r.n>50){toast('回数は2〜50にしてください');return}
+    const len=r.b-r.a+1,add=len*(r.n-1);
+    if(n0+add>300){toast(`${u}が300を超えるのでコピーできません`);return}
+    snap();
+    const oo=isC?circOff(ch).slice():null,rl=i=>isC?ch.rings[i]:ch.cols,st=i=>isC?oo[i]:i*ch.cols;
+    const order=[];for(let i=0;i<r.b;i++)order.push(i);
+    for(let k=1;k<r.n;k++)for(let i=r.a-1;i<r.b;i++)order.push(i);
+    for(let i=r.b;i<n0;i++)order.push(i);
+    const ns=[],nc=[],nn={};
+    order.forEach((i,p)=>{const a=st(i),n=rl(i);for(let j=0;j<n;j++){ns.push(ch.s[a+j]);nc.push(ch.c[a+j])}if(ch.notes[i+1]!=null)nn[p+1]=ch.notes[i+1]});
+    if(isC)ch.rings=order.map(i=>ch.rings[i]);
+    ch.s=ns;ch.c=nc;ch.notes=nn;ch.rows=order.length;
+    touched();fit();toast(`${add}${u}ふやしました`);
+  }
+  async function replaceSyms(){
+    const cnt={};ch.s.forEach(v=>{if(v)cnt[v]=(cnt[v]||0)+1});
+    const used=Object.keys(cnt).map(Number).sort((a,b)=>a-b);
+    if(!used.length){toast('記号がまだ入っていません');return}
+    const u=isC?'周':'段',opt=s=>`<option value="${s.id}">${esc(s.name)}</option>`;
+    const r=await modal({title:'記号をまとめて置きかえ',
+      html:`<label class="fld">この記号を<select id="s-from">${used.map(id=>`<option value="${id}">${esc(SYM_BY_ID[id].name)}（${cnt[id]}マス）</option>`).join('')}</select></label><label class="fld">これに変える<select id="s-to"><option value="0">（空にする）</option><optgroup label="棒針">${symsOf('k').map(opt).join('')}</optgroup><optgroup label="交差ほか">${symsOf('x').map(opt).join('')}</optgroup><optgroup label="かぎ針">${symsOf('c').map(opt).join('')}</optgroup></select></label><div class="two"><label class="fld">はじめ（${u}目）<input id="s-a" type="number" inputmode="numeric" value="1" min="1" max="${ch.rows}"></label><label class="fld">おわり（${u}目）<input id="s-b" type="number" inputmode="numeric" value="${ch.rows}" min="1" max="${ch.rows}"></label></div><p class="hint">${u}の範囲はそのままなら、全体が置きかわります。</p>`,
+      buttons:[{label:'キャンセル',cancel:true},{label:'置きかえる',val:1,cls:'primary'}],
+      collect:ov=>({from:+$('#s-from',ov).value,to:+$('#s-to',ov).value,a:parseInt($('#s-a',ov).value)||1,b:parseInt($('#s-b',ov).value)||ch.rows})});
+    if(!r)return;
+    const a=clamp(r.a,1,ch.rows),b=clamp(r.b,1,ch.rows);
+    if(a>b){toast('範囲を確かめてください');return}
+    snap();let n=0;
+    for(let row=a-1;row<=b-1;row++){const len=isC?ch.rings[row]:ch.cols;for(let k=0;k<len;k++){const i=cellIdx(ch,row,k);if(ch.s[i]===r.from){ch.s[i]=r.to;n++}}}
+    if(!n){undo.pop();toast('その範囲にはありませんでした');return}
+    touched();req();toast(`${n}マスを置きかえました`);
+  }
+  async function mirrorChart(){
+    const r=await modal({title:'左右を反転する',
+      html:`<p style="margin:0 0 8px">各${isC?'周':'段'}を、左右ぎゃくにならべかえます。</p><label class="row" style="padding:6px 0"><span>右上・左上など、左右ペアの記号も入れかえる</span><span class="sw-t"><input type="checkbox" id="m-sw" checked><i></i></span></label><p class="hint">「戻す」で元に戻せます。</p>`,
+      buttons:[{label:'キャンセル',cancel:true},{label:'反転する',val:1,cls:'primary'}],
+      collect:ov=>({sw:$('#m-sw',ov).checked})});
+    if(!r)return;
+    snap();
+    for(let row=0;row<ch.rows;row++){
+      const len=isC?ch.rings[row]:ch.cols,a=cellIdx(ch,row,0);
+      const ss=ch.s.slice(a,a+len).reverse(),cc=ch.c.slice(a,a+len).reverse();
+      for(let k=0;k<len;k++){let s=ss[k];if(r.sw&&MIRROR_PAIR[s]!=null)s=MIRROR_PAIR[s];ch.s[a+k]=s;ch.c[a+k]=cc[k]}
+    }
+    touched();req();toast('左右を反転しました');
+  }
   async function editorMenu(){
     const v=await sheet(ch.title,[
-      isC?{v:'size',label:'周ごとの目数を変える',sub:`いま ${ch.rings.length}周`}:{v:'size',label:'大きさを変える',sub:`いま ${ch.cols}目 × ${ch.rows}段`},
+      isC?{v:'size',label:'目数を変える',sub:`いま ${ch.rings.length}周（周ごとの目数）`}:{v:'size',label:'目数を変える',sub:`いま ${ch.cols}目 × ${ch.rows}段`},
       ...(isC?[]:[{v:'round',label:ch.round?'往復編みにする（偶数段は左に番号）':'輪編みにする（番号を右にそろえる）'}]),
+      {v:'tools',label:'くり返し・置きかえ・反転',sub:'段のコピー／記号の一括置きかえ／左右反転'},
       {v:'pdf',label:'PDFにする'},
+      {v:'img',label:'画像で保存',sub:'LINEなどで送りたいとき'},
       {v:'fit',label:'全体を表示'},
-      {v:'fill',label:'ぜんぶ表目でうめる'},
+      ...(tool.k==='erase'?[]:[{v:'fill',label:`ぜんぶ「${toolLabel()}」でうめる`,sub:'いま選んでいる記号・色を、全体に入れます'}]),
       {v:'clear',label:'ぜんぶ空にする'},
       {v:'mv',label:'フォルダを移す'},
       {v:'exp',label:'この編み図だけ書き出す',sub:'ほかの人に送る用のファイル'},
       {v:'del',label:'この編み図を削除',danger:true}]);
     if(v==='size'&&isC){await ringEditor()}
     else if(v==='size'){
-      const r=await modal({title:'大きさを変える',html:`<div class="two"><label class="fld">目数（よこ）<input id="f-cols" type="number" inputmode="numeric" value="${ch.cols}" min="1" max="80"></label><label class="fld">段数（たて）<input id="f-rows" type="number" inputmode="numeric" value="${ch.rows}" min="1" max="300"></label></div><p class="hint">小さくすると、はみ出た部分は消えます（「戻す」で元に戻せます）。ふえた部分は表目になります。</p>`,
+      const r=await modal({title:'目数を変える',html:`<div class="two"><label class="fld">目数（よこ）<input id="f-cols" type="number" inputmode="numeric" value="${ch.cols}" min="1" max="80"></label><label class="fld">段数（たて）<input id="f-rows" type="number" inputmode="numeric" value="${ch.rows}" min="1" max="300"></label></div><p class="hint">小さくすると、はみ出た部分は消えます（「戻す」で元に戻せます）。ふえた部分は空のマスになります。</p>`,
         buttons:[{label:'キャンセル',cancel:true},{label:'変える',val:1,cls:'primary'}],
         collect:ov=>({cols:clamp(parseInt($('#f-cols',ov).value)||ch.cols,1,80),rows:clamp(parseInt($('#f-rows',ov).value)||ch.rows,1,300)})});
       if(r&&(r.cols!==ch.cols||r.rows!==ch.rows)){
         snap();const s=[],c=[];
-        for(let y=0;y<r.rows;y++)for(let x=0;x<r.cols;x++){const old=(y<ch.rows&&x<ch.cols)?y*ch.cols+x:-1;s.push(old>=0?ch.s[old]:1);c.push(old>=0?ch.c[old]:0)}
+        for(let y=0;y<r.rows;y++)for(let x=0;x<r.cols;x++){const old=(y<ch.rows&&x<ch.cols)?y*ch.cols+x:-1;s.push(old>=0?ch.s[old]:0);c.push(old>=0?ch.c[old]:0)}
         ch.s=s;ch.c=c;ch.cols=r.cols;ch.rows=r.rows;Object.keys(ch.notes).forEach(n=>{if(+n>r.rows)delete ch.notes[n]});
         touched();fit();
       }
     }
     else if(v==='round'){snap();ch.round=!ch.round;touched();req()}
     else if(v==='pdf')exportPdf(ch);
+    else if(v==='img')exportImage(ch);
+    else if(v==='tools')await editTools();
     else if(v==='fit')fit();
-    else if(v==='fill'){snap();ch.s.fill(1);touched();req()}
+    else if(v==='fill'){snap();if(tool.k==='sym')ch.s.fill(tool.v);else if(tool.k==='col')ch.c.fill(tool.v);touched();req()}
     else if(v==='clear'){if(await confirmDlg('記号と色をぜんぶ消しますか？','消す',true)){snap();ch.s.fill(0);ch.c.fill(0);touched();req()}}
     else if(v==='mv'){await moveItem('charts',ch)}
     else if(v==='exp'){toast('書き出しています…');saveBlob(await exportJSON({folders:[],cfolders:[],charts:[{...ch,folderId:null}],counters:linked()}),safeName(ch.title)+'.json')}
@@ -1426,9 +2015,11 @@ function openEditor(id){
       removeChart(ch);close(true);
     }
   }
+  let unregEd=()=>{};
   function close(){
-    endStroke();ro.disconnect();cancelAnimationFrame(raf);save(true);el.remove();render();
+    unregEd();endStroke();ro.disconnect();cancelAnimationFrame(raf);save(true);el.remove();render();
   }
+  unregEd=addLayer(close);
   header();panel();
 }
 
