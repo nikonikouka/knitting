@@ -198,6 +198,10 @@ body.dragging{overflow:hidden;cursor:grabbing}
 .gres{background:var(--accsoft);border-radius:12px;padding:10px 12px;margin:6px 0 12px;font-weight:700;line-height:1.7;font-size:15px}
 .tm-total{font-size:20px;font-weight:700;margin:2px 0 6px}
 .dlg h4{margin:12px 0 6px;font-size:14px}
+.pal.wrap{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;max-height:178px;gap:4px;justify-content:flex-start}
+.pal.wrap .pt{width:calc((100% - 20px)/6);padding:3px 0}
+.pal.wrap .pt i{width:34px;height:34px}
+.pal.wrap .pt span{font-size:9px}
 </style>
 </head>
 <body>
@@ -392,8 +396,10 @@ function symsOf(cat){return symOrderIds().filter(id=>SYM_BY_ID[id].cat===cat).ma
 }
 
 const SYM_BY_ID={};SYMS.forEach(s=>SYM_BY_ID[s.id]=s);
-const COLORS=[null,'#f6b5c0','#f9cd8f','#f7e58a','#b5dcae','#a8cff0','#cdb5e8','#d6d0c8','#b99a86'];
-const COLOR_NAMES=['なし','ピンク','オレンジ','きいろ','みどり','あお','むらさき','はいいろ','ちゃいろ'];
+const COLORS=[null,'#f6b5c0','#f9cd8f','#f7e58a','#b5dcae','#a8cff0','#cdb5e8','#d6d0c8','#b99a86',
+  '#dcc3a4','#8a6246','#efdfc6','#fbf2d3','#ee8a86','#e98aa8','#cfe38a','#7fb08a','#bfe6ee','#7f9fd6','#e0d3f2','#a98bc9','#f4a98f','#d9b94a','#9a948f','#b5e3d2'];
+const COLOR_NAMES=['なし','ピンク','オレンジ','きいろ','みどり','あお','むらさき','はいいろ','ちゃいろ',
+  'うすちゃ','こいちゃ','ベージュ','クリーム','あか','こいピンク','きみどり','ふかみどり','みずいろ','こいあお','ラベンダー','こいむらさき','サーモン','からし','こいはいいろ','ミント'];
 const CCOL=['#e8788d','#3f9aa0','#e0a43a','#6f82d4','#6fa863','#b073cc'];
 
 const iconCache={};
@@ -1844,7 +1850,7 @@ function openEditor(id){
       const inp=DB.prefs.input||'touch';
       const fm=fillMode;
       const inrow=`<div class="inrow"><span>入力</span><div class="seg mini"><button class="${inp==='touch'?'on':''}" data-p="in-touch">タッチ</button><button class="${inp==='long'?'on':''}" data-p="in-long">長押し</button></div><span>入れ方</span><div class="seg mini"><button class="${fm==='cell'?'on':''}" data-p="fm-cell">1マス</button><button class="${fm==='row'?'on':''}" data-p="fm-row">1${isC?'周':'段'}まるごと</button></div></div><div class="inhint">${fm==='row'?`マスをさわると、その${isC?'周':'段'}ぜんぶに入ります`:inp==='touch'?'マスをタップで入力／ドラッグで画面移動':'マスを長押し→なぞって入力／ふつうのドラッグで画面移動'}</div>`;
-      bottom.innerHTML=tabs+inrow+`<div class="pal">${items}</div>`;
+      bottom.innerHTML=tabs+inrow+`<div class="pal${ptab==='col'?' wrap':''}">${items}</div>`;
     }else if(mode==='pan'){
       bottom.innerHTML=`<p class="hint" style="margin:6px 4px">1本指でドラッグして移動、2本指で拡大・縮小できます。段の数字をタップすると、その段のメモを書けます。</p>`;
     }else{
