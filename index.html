@@ -224,7 +224,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const FONT='"Hiragino Maru Gothic ProN","Hiragino Sans","BIZ UDPGothic","Yu Gothic UI","Noto Sans CJK JP","Noto Sans JP",sans-serif';
-const INK='#2b2833';
+let INK='#2b2833';const INK0='#2b2833',INK_LIGHT='#fffdf8';
 
 /* ---------- 保存 ---------- */
 const KEY='amimono.v1';
@@ -397,11 +397,13 @@ function symsOf(cat){return symOrderIds().filter(id=>SYM_BY_ID[id].cat===cat).ma
 
 const SYM_BY_ID={};SYMS.forEach(s=>SYM_BY_ID[s.id]=s);
 const COLORS=[null,'#f6b5c0','#f9cd8f','#f7e58a','#b5dcae','#a8cff0','#cdb5e8','#d6d0c8','#b99a86',
-  '#dcc3a4','#8a6246','#efdfc6','#fbf2d3','#ee8a86','#e98aa8','#cfe38a','#7fb08a','#bfe6ee','#7f9fd6','#e0d3f2','#a98bc9','#f4a98f','#d9b94a','#9a948f','#b5e3d2'];
-/* 画面での並び順（番号は変えない：描いた図の色を守るため）。2つずつ「薄い→濃い」の順（なしは最後） */
-const COLOR_ORDER=[1,14,21,13,2,22,12,3,15,4,24,16,17,5,19,6,18,20,11,9,8,10,7,23,0];
+  '#dcc3a4','#8a6246','#efdfc6','#fbf2d3','#ee8a86','#e98aa8','#cfe38a','#7fb08a','#bfe6ee','#7f9fd6','#e0d3f2','#a98bc9','#f4a98f','#d9b94a','#9a948f','#b5e3d2','#26232b'];
+/* 濃い色のマスでは、記号を白で描く */
+const DARKC=COLORS.map(c=>{if(!c)return false;const n=parseInt(c.slice(1),16);return (.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255<.45});
+/* 画面での並び順（番号は変えない：描いた図の色を守るため）。同じ系統を「薄い→濃い」の順（なしは最後） */
+const COLOR_ORDER=[1,14,21,13,2,22,12,3,15,4,24,16,17,5,18,19,6,20,11,9,8,10,7,23,25,0];
 const COLOR_NAMES=['なし','ピンク','オレンジ','きいろ','みどり','あお','むらさき','はいいろ','ちゃいろ',
-  'うすちゃ','こいちゃ','ベージュ','クリーム','あか','こいピンク','きみどり','ふかみどり','みずいろ','こいあお','ラベンダー','こいむらさき','サーモン','からし','こいはいいろ','ミント'];
+  'うすちゃ','こいちゃ','ベージュ','クリーム','あか','こいピンク','きみどり','ふかみどり','みずいろ','こいあお','ラベンダー','こいむらさき','サーモン','からし','こいはいいろ','ミント','くろ'];
 const CCOL=['#e8788d','#3f9aa0','#e0a43a','#6f82d4','#6fa863','#b073cc'];
 
 const iconCache={};
@@ -435,7 +437,7 @@ function paintCells(ctx,ch,z,ox,oy,yTop,rLo,rHi,cLo,cHi,o){
   if(o.sym!==false){
     ctx.strokeStyle=INK;ctx.lineWidth=Math.max(1.2,z*.085);ctx.lineCap='round';ctx.lineJoin='round';
     for(let r=rLo;r<=rHi;r++){const y=oy+(yTop-r)*z;
-      for(let c=cLo;c<=cHi;c++){const sid=ch.s[r*cols+c];if(sid)SYM_BY_ID[sid].d(ctx,ox+c*z,y,z)}}
+      for(let c=cLo;c<=cHi;c++){const sid=ch.s[r*cols+c];if(!sid)continue;const dk=DARKC[ch.c[r*cols+c]];if(dk){INK=INK_LIGHT;ctx.strokeStyle=INK}SYM_BY_ID[sid].d(ctx,ox+c*z,y,z);if(dk){INK=INK0;ctx.strokeStyle=INK}}}
   }
 }
 function paintNumbers(ctx,ch,z,ox,oy,yTop,rLo,rHi,G,fs){
@@ -506,7 +508,7 @@ function paintCircle(ctx,ch,z,cx,cy,o){
         const sid=ch.s[off[r]+j];if(!sid||sid===12)continue;
         const am=-Math.PI/2+(j+.5)*da;
         ctx.save();ctx.translate(cx+rm*Math.cos(am),cy+rm*Math.sin(am));ctx.rotate(am+Math.PI/2);
-        ctx.lineWidth=Math.max(1.2,sz*.085);SYM_BY_ID[sid].d(ctx,-sz/2,-sz/2,sz);ctx.restore();
+        ctx.lineWidth=Math.max(1.2,sz*.085);const dk=DARKC[ch.c[off[r]+j]];if(dk){INK=INK_LIGHT;ctx.strokeStyle=INK}SYM_BY_ID[sid].d(ctx,-sz/2,-sz/2,sz);if(dk){INK=INK0;ctx.strokeStyle=INK}ctx.restore();
       }
     }
   }
