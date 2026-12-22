@@ -398,6 +398,8 @@ function symsOf(cat){return symOrderIds().filter(id=>SYM_BY_ID[id].cat===cat).ma
 const SYM_BY_ID={};SYMS.forEach(s=>SYM_BY_ID[s.id]=s);
 const COLORS=[null,'#f6b5c0','#f9cd8f','#f7e58a','#b5dcae','#a8cff0','#cdb5e8','#d6d0c8','#b99a86',
   '#dcc3a4','#8a6246','#efdfc6','#fbf2d3','#ee8a86','#e98aa8','#cfe38a','#7fb08a','#bfe6ee','#7f9fd6','#e0d3f2','#a98bc9','#f4a98f','#d9b94a','#9a948f','#b5e3d2'];
+/* 画面での並び順（番号は変えない：描いた図の色を守るため）。2つずつ「薄い→濃い」の順（なしは最後） */
+const COLOR_ORDER=[1,14,21,13,2,22,12,3,15,4,24,16,17,5,19,6,18,20,11,9,8,10,7,23,0];
 const COLOR_NAMES=['なし','ピンク','オレンジ','きいろ','みどり','あお','むらさき','はいいろ','ちゃいろ',
   'うすちゃ','こいちゃ','ベージュ','クリーム','あか','こいピンク','きみどり','ふかみどり','みずいろ','こいあお','ラベンダー','こいむらさき','サーモン','からし','こいはいいろ','ミント'];
 const CCOL=['#e8788d','#3f9aa0','#e0a43a','#6f82d4','#6fa863','#b073cc'];
@@ -1846,7 +1848,7 @@ function openEditor(id){
       const tabs=`<div class="ptabs"><button class="${ptab==='k'?'on':''}" data-p="tab-k">棒針</button><button class="${ptab==='x'?'on':''}" data-p="tab-x">交差ほか</button><button class="${ptab==='c'?'on':''}" data-p="tab-c">かぎ針</button><button class="${ptab==='col'?'on':''}" data-p="tab-col">色</button><button class="${tool.k==='erase'?'on':''}" data-p="erase">消しゴム</button></div>`;
       const items=ptab!=='col'
         ?symsOf(ptab).map(s=>`<button class="pt ${tool.k==='sym'&&tool.v===s.id?'on':''}" data-p="sym" data-v="${s.id}"><img src="${iconURL(s.id)}" alt=""><span>${s.name}</span></button>`).join('')
-        :COLORS.map((c,i)=>`<button class="pt ${tool.k==='col'&&tool.v===i?'on':''}" data-p="col" data-v="${i}">${c?`<i style="background:${c}"></i>`:'<i>なし</i>'}<span>${COLOR_NAMES[i]}</span></button>`).join('');
+        :COLOR_ORDER.map(i=>{const c=COLORS[i];return `<button class="pt ${tool.k==='col'&&tool.v===i?'on':''}" data-p="col" data-v="${i}">${c?`<i style="background:${c}"></i>`:'<i>なし</i>'}<span>${COLOR_NAMES[i]}</span></button>`}).join('');
       const inp=DB.prefs.input||'touch';
       const fm=fillMode;
       const inrow=`<div class="inrow"><span>入力</span><div class="seg mini"><button class="${inp==='touch'?'on':''}" data-p="in-touch">タッチ</button><button class="${inp==='long'?'on':''}" data-p="in-long">長押し</button></div><span>入れ方</span><div class="seg mini"><button class="${fm==='cell'?'on':''}" data-p="fm-cell">1マス</button><button class="${fm==='row'?'on':''}" data-p="fm-row">1${isC?'周':'段'}まるごと</button></div></div><div class="inhint">${fm==='row'?`マスをさわると、その${isC?'周':'段'}ぜんぶに入ります`:inp==='touch'?'マスをタップで入力／ドラッグで画面移動':'マスを長押し→なぞって入力／ふつうのドラッグで画面移動'}</div>`;
