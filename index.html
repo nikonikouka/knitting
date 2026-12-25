@@ -400,14 +400,18 @@ function symsOf(cat){return symOrderIds().filter(id=>SYM_BY_ID[id].cat===cat).ma
 const SYM_BY_ID={};SYMS.forEach(s=>SYM_BY_ID[s.id]=s);
 const COLORS=[null,'#f6b5c0','#f9cd8f','#f7e58a','#b5dcae','#a8cff0','#cdb5e8','#d6d0c8','#b99a86',
   '#dcc3a4','#8a6246','#efdfc6','#fbf2d3','#ee8a86','#e98aa8','#cfe38a','#7fb08a','#bfe6ee','#7f9fd6','#e0d3f2','#a98bc9','#f4a98f','#d9b94a','#9a948f','#b5e3d2','#26232b',
-  '#f03a3a','#a31226','#ff4fa3','#c4157a','#ff8a00','#d9560a','#ffe500','#e0b000','#a8e02e','#7a8a1c','#25b64a','#0e7a3a','#1ec8c8','#0e8a8a','#3db5ff','#1f6fe0','#2f4fd9','#1b2f7a','#8a4dff','#5b2bb5','#b84ddb','#7a1f8f','#ffffff','#4a4a52'];
+  '#f03a3a','#a31226','#ff4fa3','#c4157a','#ff8a00','#d9560a','#ffe500','#e0b000','#a8e02e','#7a8a1c','#25b64a','#0e7a3a','#1ec8c8','#0e8a8a','#3db5ff','#1f6fe0','#2f4fd9','#1b2f7a','#8a4dff','#5b2bb5','#b84ddb','#7a1f8f','#ffffff','#4a4a52',
+  '#c98190','#8e2447','#d0885a','#b5472f','#6b2a3a','#4a2f20',
+  '#f6dde0','#d7a7b1','#b99cb0'];
 /* 濃い色のマスでは、記号を白で描く */
 const DARKC=COLORS.map(c=>{if(!c)return false;const n=parseInt(c.slice(1),16);return (.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255<.45});
 /* 画面での並び順（番号は変えない：描いた図の色を守るため）。同じ系統を「薄い→濃い」の順（なしは最後） */
-const COLOR_ORDER=[1,14,21,13,2,22,12,3,15,4,24,16,17,5,18,19,6,20,11,9,8,10,7,23,25,0,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49];
+const COLOR_ORDER=[1,14,21,13,2,22,12,3,15,4,24,16,17,5,18,19,6,20,11,9,8,10,7,23,25,0,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58];
 const COLOR_NAMES=['なし','ピンク','オレンジ','きいろ','みどり','あお','むらさき','はいいろ','ちゃいろ',
   'うすちゃ','こいちゃ','ベージュ','クリーム','あか','こいピンク','きみどり','ふかみどり','みずいろ','こいあお','ラベンダー','こいむらさき','サーモン','からし','こいはいいろ','ミント','くろ',
-  'レッド','ワインレッド','ホットピンク','マゼンタ','ビビッドオレンジ','こいオレンジ','レモン','ゴールド','ライム','オリーブ','グリーン','ふかいグリーン','ターコイズ','ティール','スカイブルー','ブルー','コバルト','ネイビー','バイオレット','こいバイオレット','パープル','こいパープル','しろ','チャコール'];
+  'レッド','ワインレッド','ホットピンク','マゼンタ','ビビッドオレンジ','こいオレンジ','レモン','ゴールド','ライム','オリーブ','グリーン','ふかいグリーン','ターコイズ','ティール','スカイブルー','ブルー','コバルト','ネイビー','バイオレット','こいバイオレット','パープル','こいパープル','しろ','チャコール',
+  'くすみピンク','えんじ','くすみオレンジ','さびいろ','あずき','こげちゃ',
+  'うすピンク','ダスティローズ','モーブ'];
 const CCOL=['#e8788d','#3f9aa0','#e0a43a','#6f82d4','#6fa863','#b073cc'];
 
 const iconCache={};
@@ -1045,13 +1049,40 @@ function rgb2lab(r,g,b){
   return [116*Y-16,500*(X-Y),200*(Y-Z)];
 }
 const PAL_LAB=COLORS.map(c=>rgb2lab(...(c?hex2rgb(c):PAPER_RGB)));
+const DOT_P={wl:.3,boost:1.5,stretch:.5};
+const PAL_CHROMATIC=COLORS.map((_,i)=>Math.hypot(PAL_LAB[i][1],PAL_LAB[i][2])>=9?i:-1).filter(i=>i>0);
 function nearestPal(lab,allow){
   let best=0,bd=1e18;
-  for(const i of allow){const p=PAL_LAB[i],d=(lab[0]-p[0])**2+(lab[1]-p[1])**2+(lab[2]-p[2])**2;if(d<bd){bd=d;best=i}}
+  for(const i of allow){const p=PAL_LAB[i],d=DOT_P.wl*(lab[0]-p[0])**2+(lab[1]-p[1])**2+(lab[2]-p[2])**2;if(d<bd){bd=d;best=i}}
   return best;
 }
+/* 色のかたまり分け（k-means）：似た色のマスを k グループにまとめる */
+function kmeansLab(labs,k){
+  const n=labs.length;k=Math.max(1,Math.min(k,n));
+  const P=labs.map(l=>[l[0]*.7071,l[1],l[2]]);
+  let s=20261225;const rnd=()=>((s=(s*1664525+1013904223)>>>0)/4294967296);
+  const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+  const cent=[P[Math.floor(rnd()*n)].slice()];
+  const md=P.map(p=>d2(p,cent[0]));
+  while(cent.length<k){
+    let tot=0;for(const v of md)tot+=v;
+    if(tot<=1e-9)break;
+    let r=rnd()*tot,i=0;for(;i<n-1;i++){r-=md[i];if(r<=0)break}
+    const c=P[i].slice();cent.push(c);for(let j=0;j<n;j++){const d=d2(P[j],c);if(d<md[j])md[j]=d}
+  }
+  const asg=new Int32Array(n);
+  for(let it=0;it<16;it++){
+    let moved=0;
+    for(let j=0;j<n;j++){let b=0,bd=1e18;for(let c=0;c<cent.length;c++){const d=d2(P[j],cent[c]);if(d<bd){bd=d;b=c}}if(asg[j]!==b){asg[j]=b;moved++}}
+    const sum=cent.map(()=>[0,0,0,0]);
+    for(let j=0;j<n;j++){const q=sum[asg[j]];q[0]+=P[j][0];q[1]+=P[j][1];q[2]+=P[j][2];q[3]++}
+    sum.forEach((q,c)=>{if(q[3])cent[c]=[q[0]/q[3],q[1]/q[3],q[2]/q[3]]});
+    if(!moved&&it)break;
+  }
+  return {asg,cent:cent.map(c=>[c[0]/.7071,c[1],c[2]])};
+}
 /* 画像を cols 目の幅にして、アプリの色にいちばん近い色へ。limit＝使う色数の上限 */
-function dotCompute(img,cols,limit){
+function dotCompute(img,cols,limit,enhance){
   const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
   const rows=clamp(Math.round(cols*ih/iw),1,300);
   let cur=img,cw=iw,chh=ih;
@@ -1064,14 +1095,14 @@ function dotCompute(img,cols,limit){
   fx.fillStyle='#fffdf8';fx.fillRect(0,0,cols,rows);fx.imageSmoothingQuality='high';fx.drawImage(cur,0,0,cols,rows);
   const d=fx.getImageData(0,0,cols,rows).data,n=cols*rows;
   const labs=new Array(n);for(let i=0;i<n;i++)labs[i]=rgb2lab(d[i*4],d[i*4+1],d[i*4+2]);
-  const all=COLORS.map((_,i)=>i);
-  let idx=labs.map(l=>nearestPal(l,all));
-  const cnt={};idx.forEach(v=>{if(v)cnt[v]=(cnt[v]||0)+1});
-  const colored=Object.keys(cnt).map(Number);
-  if(limit&&colored.length>limit){
-    const keep=colored.sort((a,b)=>cnt[b]-cnt[a]).slice(0,limit);
-    const allow=[0,...keep];idx=labs.map(l=>nearestPal(l,allow));
+  if(enhance){
+    const Ls=labs.map(l=>l[0]).sort((a,b)=>a-b),lo=Ls[Math.floor(n*.03)],hi=Ls[Math.min(n-1,Math.floor(n*.97))],span=Math.max(20,hi-lo);
+    for(const l of labs){l[0]=clamp(l[0]+((l[0]-lo)/span*90+5-l[0])*DOT_P.stretch,0,100);l[1]*=DOT_P.boost;l[2]*=DOT_P.boost}
   }
+  const all=COLORS.map((_,i)=>i);
+  const km=kmeansLab(labs,limit?limit:28);
+  const cmap=km.cent.map(l=>nearestPal(l,Math.hypot(l[1],l[2])>7?PAL_CHROMATIC:all));
+  const idx=Array.from(km.asg,a=>cmap[a]);
   const c=new Array(n).fill(0);
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)c[(rows-1-y)*cols+x]=idx[y*cols+x];
   return {cols,rows,c};
@@ -1350,6 +1381,7 @@ async function newChartDlg(){
         <label class="fld">画像をえらぶ<input id="f-img" type="file" accept="image/*"></label>
         <div class="two"><label class="fld">目数（よこ）<input id="f-dcols" type="number" inputmode="numeric" value="40" min="5" max="80"></label>
         <label class="fld">使う色の数<select id="f-dk"><option value="3">3色まで</option><option value="4">4色まで</option><option value="5">5色まで</option><option value="6">6色まで</option><option value="8" selected>8色まで</option><option value="10">10色まで</option><option value="12">12色まで</option><option value="16">16色まで</option><option value="0">制限なし</option></select></label></div>
+        <label class="chk"><input type="checkbox" id="f-denh" checked> 色をくっきりさせる（暗い写真は明るく、色をあざやかに）</label>
         <p class="hint" style="margin:-2px 0 6px">段数（たて）は、画像の縦横の比で決まります。色は、アプリの色の中から近いものになります。</p>
         <div id="f-dprev" class="prev">画像をえらぶと、ここにようすが出ます</div>
         <canvas id="f-dcv" style="display:none;width:100%;max-width:100%;height:auto;image-rendering:pixelated;border:1px solid var(--line);border-radius:8px;margin:6px 0"></canvas>
@@ -1401,7 +1433,7 @@ async function newChartDlg(){
           if(!dotImg){ok=false;dotRes=null;pv.className='prev';pv.textContent='画像をえらぶと、ここにようすが出ます';cv.style.display='none';ls.innerHTML=''}
           else{
             const cols=clamp(parseInt($('#f-dcols',ov).value)||40,5,80);
-            dotRes=dotCompute(dotImg,cols,parseInt($('#f-dk',ov).value)||0);
+            dotRes=dotCompute(dotImg,cols,parseInt($('#f-dk',ov).value)||0,$('#f-denh',ov).checked);
             const z=Math.max(2,Math.floor(600/dotRes.cols));cv.width=dotRes.cols*z;cv.height=dotRes.rows*z;cv.style.display='block';
             const x=cv.getContext('2d');x.fillStyle='#fffdf8';x.fillRect(0,0,cv.width,cv.height);
             for(let r=0;r<dotRes.rows;r++)for(let c=0;c<dotRes.cols;c++){const k=dotRes.c[r*dotRes.cols+c];if(k){x.fillStyle=COLORS[k];x.fillRect(c*z,(dotRes.rows-1-r)*z,z,z)}}
