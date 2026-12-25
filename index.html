@@ -429,9 +429,9 @@ function newChart({title,cols,rows,round,folderId}){
 }
 /* 線のこさ：0うすい / 1ふつう / 2こい */
 const LINE_STYLES=[
-  {thin:'#ddd5c8',tw:z=>Math.max(.6,z/42),thick:'#8d8579',kw:z=>Math.max(1.2,z/18)},
-  {thin:'#bdb2a2',tw:z=>Math.max(.8,z/34),thick:'#5f584e',kw:z=>Math.max(1.8,z/12)},
-  {thin:'#8f8576',tw:z=>Math.max(1,z/24),thick:'#2b2833',kw:z=>Math.max(2.6,z/8)}];
+  {thin:'rgba(90,80,70,.22)',tw:z=>Math.max(.6,z/42),thick:'#8d8579',kw:z=>Math.max(1.2,z/18)},
+  {thin:'rgba(70,60,50,.4)',tw:z=>Math.max(.8,z/34),thick:'#5f584e',kw:z=>Math.max(1.8,z/12)},
+  {thin:'rgba(50,45,40,.62)',tw:z=>Math.max(1,z/24),thick:'#2b2833',kw:z=>Math.max(2.6,z/8)}];
 const lineSt=()=>LINE_STYLES[(DB&&DB.prefs&&DB.prefs.line!=null)?DB.prefs.line:1]||LINE_STYLES[1];
 function paintCells(ctx,ch,z,ox,oy,yTop,rLo,rHi,cLo,cHi,o){
   o=o||{};const cols=ch.cols,rows=ch.rows;
@@ -447,6 +447,10 @@ function paintCells(ctx,ch,z,ox,oy,yTop,rLo,rHi,cLo,cHi,o){
       for(let j=rLo;j<=rHi+1;j++){const t=(j===0||j===rows||j%5===0);if(t===thick){const y=oy+(yTop-j+1)*z;ctx.moveTo(x0,y);ctx.lineTo(x1,y)}}
       ctx.stroke();
     }
+    /* 濃い色のマスは、線を白っぽく */
+    ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=Math.max(.8,lineSt().tw(z)*1.3);ctx.beginPath();
+    for(let r=rLo;r<=rHi;r++){const y=oy+(yTop-r)*z;for(let c=cLo;c<=cHi;c++){if(DARKC[ch.c[r*cols+c]])ctx.rect(ox+c*z+.5,y+.5,z-1,z-1)}}
+    ctx.stroke();
   }
   if(o.sym!==false){
     ctx.strokeStyle=INK;ctx.lineWidth=Math.max(1.2,z*.085);ctx.lineCap='round';ctx.lineJoin='round';
@@ -1082,19 +1086,18 @@ function kmeansLab(labs,k){
   return {asg,cent:cent.map(c=>[c[0]/.7071,c[1],c[2]])};
 }
 /* 画像を cols 目の幅にして、アプリの色にいちばん近い色へ。limit＝使う色数の上限 */
-function dotCompute(img,cols,limit,enhance){
-  const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
-  const rows=clamp(Math.round(cols*ih/iw),1,300);
-  let cur=img,cw=iw,chh=ih;
-  while(cw/2>cols&&chh/2>rows){
-    const t=document.createElement('canvas');t.width=Math.ceil(cw/2);t.height=Math.ceil(chh/2);
-    const x=t.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(cur,0,0,t.width,t.height);cur=t;cw=t.width;chh=t.height;
-  }
-  const f=document.createElement('canvas');f.width=cols;f.height=rows;
-  const fx=f.getContext('2d',{willReadFrequently:true});
-  fx.fillStyle='#fffdf8';fx.fillRect(0,0,cols,rows);fx.imageSmoothingQuality='high';fx.drawImage(cur,0,0,cols,rows);
-  const d=fx.getImageData(0,0,cols,rows).data,n=cols*rows;
-  const labs=new Array(n);for(let i=0;i<n;i++)labs[i]=rgb2lab(d[i*4],d[i*4+1],d[i*4+2]);
+/* 画像の一部を、きれいに小さくして canvas にする */
+function dotScale(img,crop,tw,th){
+  const mk=(w,hh)=>{const t=document.createElement('canvas');t.width=w;t.height=hh;return t};
+  let sx=crop.x,sy=crop.y,sw=crop.w,sh=crop.h,cur=img;
+  while(sw/2>tw&&sh/2>th){const t=mk(Math.ceil(sw/2),Math.ceil(sh/2));const x=t.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(cur,sx,sy,sw,sh,0,0,t.width,t.height);cur=t;sx=0;sy=0;sw=t.width;sh=t.height}
+  const f=mk(tw,th),fx=f.getContext('2d',{willReadFrequently:true});
+  fx.fillStyle='#fffdf8';fx.fillRect(0,0,tw,th);fx.imageSmoothingQuality='high';fx.drawImage(cur,sx,sy,sw,sh,0,0,tw,th);
+  return fx.getImageData(0,0,tw,th).data;
+}
+/* ラボ色のならび → アプリの色の番号のならび */
+function dotQuant(labs,limit,enhance){
+  const n=labs.length;
   if(enhance){
     const Ls=labs.map(l=>l[0]).sort((a,b)=>a-b),lo=Ls[Math.floor(n*.03)],hi=Ls[Math.min(n-1,Math.floor(n*.97))],span=Math.max(20,hi-lo);
     for(const l of labs){l[0]=clamp(l[0]+((l[0]-lo)/span*90+5-l[0])*DOT_P.stretch,0,100);l[1]*=DOT_P.boost;l[2]*=DOT_P.boost}
@@ -1102,10 +1105,61 @@ function dotCompute(img,cols,limit,enhance){
   const all=COLORS.map((_,i)=>i);
   const km=kmeansLab(labs,limit?limit:28);
   const cmap=km.cent.map(l=>nearestPal(l,Math.hypot(l[1],l[2])>7?PAL_CHROMATIC:all));
-  const idx=Array.from(km.asg,a=>cmap[a]);
-  const c=new Array(n).fill(0);
+  return Array.from(km.asg,a=>cmap[a]);
+}
+/* 四角：よこ cols 目 */
+function dotCompute(img,cols,limit,enhance){
+  const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
+  const rows=clamp(Math.round(cols*ih/iw),1,300);
+  const d=dotScale(img,{x:0,y:0,w:iw,h:ih},cols,rows),n=cols*rows;
+  const labs=new Array(n);for(let i=0;i<n;i++)labs[i]=rgb2lab(d[i*4],d[i*4+1],d[i*4+2]);
+  const idx=dotQuant(labs,limit,enhance),c=new Array(n).fill(0);
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)c[(rows-1-y)*cols+x]=idx[y*cols+x];
   return {cols,rows,c};
+}
+/* 円形：nR 周（1周目は6目、2周目は12目…と6目ずつふえる） */
+function dotCircle(img,nR,limit,enhance){
+  const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height,side=Math.min(iw,ih);
+  const Q=Math.max(96,nR*22),d=dotScale(img,{x:(iw-side)/2,y:(ih-side)/2,w:side,h:side},Q,Q);
+  const rings=Array.from({length:nR},(_,r)=>6*(r+1)),Rout=.8+nR,half=Q/2;
+  const px=(x,y)=>{x=clamp(Math.round(x),0,Q-1);y=clamp(Math.round(y),0,Q-1);const i=(y*Q+x)*4;return [d[i],d[i+1],d[i+2]]};
+  const labs=[];
+  rings.forEach((cnt,r)=>{
+    const rho=(.8+r+.5)/Rout*half,dr=.25/Rout*half,da=Math.PI*2/cnt;
+    for(let j=0;j<cnt;j++){
+      const a=-Math.PI/2+(j+.5)*da;let R=0,G=0,B=0,k=0;
+      for(const [dro,dao] of [[0,0],[-1,0],[1,0],[0,-1],[0,1]]){
+        const rr=rho+dro*dr,aa=a+dao*da*.25,p=px(half+rr*Math.cos(aa),half+rr*Math.sin(aa));R+=p[0];G+=p[1];B+=p[2];k++;
+      }
+      labs.push(rgb2lab(R/k,G/k,B/k));
+    }
+  });
+  return {rings,c:dotQuant(labs,limit,enhance)};
+}
+/* 色の置きかえ：全体（または段の範囲）で、色 from を to に */
+async function replaceColors(ch,isC,snap,touched,req){
+  const list=colorUsage(ch);
+  if(!list.length){toast('色がついたマスが、まだありません');return}
+  const u=isC?'周':'段';
+  const sw=(i,n)=>`<button class="pt" data-col="${i}">${COLORS[i]?`<i style="background:${COLORS[i]}"></i>`:'<i>なし</i>'}<span>${COLOR_NAMES[i]}${n!=null?'<br>'+n+'マス':''}</span></button>`;
+  const r=await modal({title:'色をまとめて置きかえ',
+    html:`<h4 style="margin:0 0 4px">この色を</h4><div class="pal wrap" id="cr-from" style="max-height:150px">${list.map(([i,n])=>sw(i,n)).join('')}</div>
+    <h4 style="margin:10px 0 4px">これに変える</h4><div class="pal wrap" id="cr-to" style="max-height:170px">${COLOR_ORDER.map(i=>sw(i,null)).join('')}</div>
+    <div class="two" style="margin-top:8px"><label class="fld">はじめ（${u}目）<input id="cr-a" type="number" inputmode="numeric" value="1" min="1" max="${ch.rows}"></label><label class="fld">おわり（${u}目）<input id="cr-b" type="number" inputmode="numeric" value="${ch.rows}" min="1" max="${ch.rows}"></label></div>
+    <p class="hint">${u}の範囲は、そのままなら全体です。</p>`,
+    buttons:[{label:'キャンセル',cancel:true},{label:'置きかえる',val:1,cls:'primary'}],
+    onOpen:ov=>{
+      ['cr-from','cr-to'].forEach(id=>{const box=$('#'+id,ov);box.addEventListener('click',e=>{const b=e.target.closest('.pt');if(!b)return;$$('.pt',box).forEach(x=>x.classList.remove('on'));b.classList.add('on')})});
+      const f=$('#cr-from .pt',ov);if(f)f.classList.add('on');
+    },
+    collect:ov=>{const f=$('#cr-from .pt.on',ov),t=$('#cr-to .pt.on',ov);return {from:f?+f.dataset.col:null,to:t?+t.dataset.col:null,a:parseInt($('#cr-a',ov).value)||1,b:parseInt($('#cr-b',ov).value)||ch.rows}}});
+  if(!r)return;
+  if(r.from==null||r.to==null){toast('「これに変える」の色を選んでください');return}
+  if(r.from===r.to){toast('同じ色です');return}
+  const a=clamp(r.a,1,ch.rows),b=clamp(r.b,1,ch.rows);if(a>b){toast('範囲を確かめてください');return}
+  snap();let n=0;
+  for(let row=a-1;row<=b-1;row++){const len=isC?ch.rings[row]:ch.cols;for(let k=0;k<len;k++){const i=cellIdx(ch,row,k);if(ch.c[i]===r.from){ch.c[i]=r.to;n++}}}
+  touched();req();toast(`${n}マスの色を変えました`);
 }
 function colorListHTML(list,total){
   return list.map(([i,n])=>`<div class="culi"><i style="background:${COLORS[i]}"></i><span>${COLOR_NAMES[i]}</span><b>${n}マス</b></div>`).join('')+(total!=null?`<div class="culi cutot"><span>色のついたマスの合計</span><b>${total}マス</b></div>`:'');
@@ -1319,8 +1373,8 @@ main.addEventListener('click',async e=>{
   else if(a==='newchart'){
     const r=await newChartDlg();
     if(r&&r.shape==='dot'){
-      const ch=newChart({title:r.title,cols:r.cols,rows:r.rows,round:false,folderId:S.fo.charts});ch.c=r.c;
-      DB.charts.push(ch);save();render();openEditor(ch.id);toast('ドット絵をつくりました。色は、色のタブで直せます');
+      const ch=r.dshape==='ci'?newCircleChart({title:r.title,rings:r.rings,folderId:S.fo.charts}):newChart({title:r.title,cols:r.cols,rows:r.rows,round:false,folderId:S.fo.charts});ch.c=r.c;
+      DB.charts.push(ch);save();render();openEditor(ch.id,{colors:true});toast('ドット絵をつくりました。マスをタップして、色を直せます');
     }else if(r&&r.shape==='text'){
       if(!r.rows.length){toast('文字から編み図を作れませんでした');return}
       const ch=buildFromRows(r.rows,{title:r.title,shape:r.tshape,rtl:r.rtl,folderId:S.fo.charts});
@@ -1379,10 +1433,12 @@ async function newChartDlg(){
       </div>
       <div id="g-dot" style="display:none">
         <label class="fld">画像をえらぶ<input id="f-img" type="file" accept="image/*"></label>
-        <div class="two"><label class="fld">目数（よこ）<input id="f-dcols" type="number" inputmode="numeric" value="40" min="5" max="80"></label>
+        <label class="fld">かたち<select id="f-dshape"><option value="sq">四角（方眼）</option><option value="ci">円形（まるく編む）</option></select></label>
+        <div class="two"><label class="fld" id="f-dcw">目数（よこ）<input id="f-dcols" type="number" inputmode="numeric" value="40" min="5" max="80"></label>
+        <label class="fld" id="f-dnw" style="display:none">周の数<input id="f-dn" type="number" inputmode="numeric" value="14" min="3" max="30"></label>
         <label class="fld">使う色の数<select id="f-dk"><option value="3">3色まで</option><option value="4">4色まで</option><option value="5">5色まで</option><option value="6">6色まで</option><option value="8" selected>8色まで</option><option value="10">10色まで</option><option value="12">12色まで</option><option value="16">16色まで</option><option value="0">制限なし</option></select></label></div>
         <label class="chk"><input type="checkbox" id="f-denh" checked> 色をくっきりさせる（暗い写真は明るく、色をあざやかに）</label>
-        <p class="hint" style="margin:-2px 0 6px">段数（たて）は、画像の縦横の比で決まります。色は、アプリの色の中から近いものになります。</p>
+        <p class="hint" style="margin:-2px 0 6px">四角の段数（たて）は、画像の縦横の比で決まります。円形は、1周目が6目で、1周ごとに6目ふえます（画像の真ん中を、まるく切りとります）。</p>
         <div id="f-dprev" class="prev">画像をえらぶと、ここにようすが出ます</div>
         <canvas id="f-dcv" style="display:none;width:100%;max-width:100%;height:auto;image-rendering:pixelated;border:1px solid var(--line);border-radius:8px;margin:6px 0"></canvas>
         <div id="f-dlist" class="cul"></div>
@@ -1396,7 +1452,7 @@ async function newChartDlg(){
       const title=$('#f-title',ov).value.trim()||'無題の編み図',shape=$('input[name=sh]:checked',ov).value;
       if(shape==='dot'){
         const d=dotRes;if(!d)return null;
-        return {shape:'dot',title:$('#f-title',ov).value.trim()||dotName||'ドット絵',cols:d.cols,rows:d.rows,c:d.c};
+        return {shape:'dot',title:$('#f-title',ov).value.trim()||dotName||'ドット絵',dshape:$('#f-dshape',ov).value,cols:d.cols,rows:d.rows,rings:d.rings,c:d.c};
       }
       if(shape==='text'){
         const p=parseKnitText($('#f-text',ov).value);
@@ -1432,13 +1488,25 @@ async function newChartDlg(){
           const pv=$('#f-dprev',ov),cv=$('#f-dcv',ov),ls=$('#f-dlist',ov);
           if(!dotImg){ok=false;dotRes=null;pv.className='prev';pv.textContent='画像をえらぶと、ここにようすが出ます';cv.style.display='none';ls.innerHTML=''}
           else{
-            const cols=clamp(parseInt($('#f-dcols',ov).value)||40,5,80);
-            dotRes=dotCompute(dotImg,cols,parseInt($('#f-dk',ov).value)||0,$('#f-denh',ov).checked);
-            const z=Math.max(2,Math.floor(600/dotRes.cols));cv.width=dotRes.cols*z;cv.height=dotRes.rows*z;cv.style.display='block';
-            const x=cv.getContext('2d');x.fillStyle='#fffdf8';x.fillRect(0,0,cv.width,cv.height);
-            for(let r=0;r<dotRes.rows;r++)for(let c=0;c<dotRes.cols;c++){const k=dotRes.c[r*dotRes.cols+c];if(k){x.fillStyle=COLORS[k];x.fillRect(c*z,(dotRes.rows-1-r)*z,z,z)}}
+            const circ=$('#f-dshape',ov).value==='ci',lim=parseInt($('#f-dk',ov).value)||0,enh=$('#f-denh',ov).checked;
+            $('#f-dcw',ov).style.display=circ?'none':'';$('#f-dnw',ov).style.display=circ?'':'none';
+            const x=cv.getContext('2d');cv.style.display='block';
+            if(circ){
+              const nR=clamp(parseInt($('#f-dn',ov).value)||14,3,30);
+              dotRes=dotCircle(dotImg,nR,lim,enh);
+              const z=Math.max(6,Math.floor(640/(2*(nR+.8)))),side=Math.ceil(2*(.8+nR)*z)+8;cv.width=cv.height=side;
+              x.fillStyle='#fffdf8';x.fillRect(0,0,side,side);
+              paintCircle(x,{rings:dotRes.rings,c:dotRes.c,s:new Array(dotRes.c.length).fill(0),notes:{}},z,side/2,side/2,{sym:false});
+              dotRes.cols=Math.max(...dotRes.rings);dotRes.rows=nR;
+            }else{
+              const cols=clamp(parseInt($('#f-dcols',ov).value)||40,5,80);
+              dotRes=dotCompute(dotImg,cols,lim,enh);
+              const z=Math.max(4,Math.floor(640/dotRes.cols));cv.width=dotRes.cols*z+4;cv.height=dotRes.rows*z+4;
+              x.fillStyle='#fffdf8';x.fillRect(0,0,cv.width,cv.height);
+              paintCells(x,{cols:dotRes.cols,rows:dotRes.rows,c:dotRes.c,s:new Array(dotRes.c.length).fill(0)},z,2,2,dotRes.rows-1,0,dotRes.rows-1,0,dotRes.cols-1,{sym:false});
+            }
             const cu=colorUsage(dotRes);
-            pv.className='prev good';pv.textContent=`${dotRes.cols}目 × ${dotRes.rows}段　使う色：${cu.length}色`;
+            pv.className='prev good';pv.textContent=dotRes.rings?`円形 ${dotRes.rows}周（${dotRes.c.length}マス）　使う色：${cu.length}色`:`${dotRes.cols}目 × ${dotRes.rows}段　使う色：${cu.length}色`;
             ls.innerHTML=colorListHTML(cu,cu.reduce((a,v)=>a+v[1],0));
           }
         }
@@ -1818,7 +1886,7 @@ main.addEventListener('click',async e=>{
 });
 
 /* ---------- エディタ ---------- */
-function openEditor(id){
+function openEditor(id,opts){
   const ch=DB.charts.find(c=>c.id===id);if(!ch)return;
   const isC=ch.type==='circle';
   const el=document.createElement('div');el.className='ed';
@@ -1830,6 +1898,7 @@ function openEditor(id){
   document.body.appendChild(el);
   const cv=$('canvas',el),ctx=cv.getContext('2d'),wrap=$('.ed-canvas',el),bottom=$('.ed-bottom',el);
   let mode='paint',tool={k:'sym',v:2},fillMode='cell',lastRow=-1,ptab='k',z=28,ox=0,oy=0,vw=0,vh=0,raf=0,inited=false;
+  if(opts&&opts.colors){ptab='col';const u0=colorUsage(ch);tool={k:'col',v:u0.length?u0[0][0]:1}}
   const undo=[];let stroke=null,lastCell=null;
   const G=()=>z*1.7;
 
@@ -2101,8 +2170,9 @@ function openEditor(id){
     const v=await sheet('くり返し・置きかえ・反転',[
       {v:'rep',label:`${u}をくり返しコピーする`,sub:`例：2〜5${u}目を3回くり返す`},
       {v:'sub',label:'記号をまとめて置きかえる',sub:'例：「細編み」をぜんぶ「中長編み」に'},
+      {v:'csub',label:'色をまとめて置きかえる',sub:'例：「あか」をぜんぶ「えんじ」に'},
       {v:'mir',label:'左右を反転する',sub:'左右対称の模様をつくるとき'}]);
-    if(v==='rep')await repeatRows();else if(v==='sub')await replaceSyms();else if(v==='mir')await mirrorChart();
+    if(v==='rep')await repeatRows();else if(v==='sub')await replaceSyms();else if(v==='csub')await replaceColors(ch,isC,snap,touched,req);else if(v==='mir')await mirrorChart();
   }
   async function repeatRows(){
     const u=isC?'周':'段',n0=ch.rows;
