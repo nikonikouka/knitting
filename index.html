@@ -1486,6 +1486,10 @@ async function moveItem(kind,item){
 /* ---------- カウンター ---------- */
 function bump(k,dir){
   const before=k.value;
+  if(dir>0&&k.unit==='段'&&k.chartId&&k.wrap!==false&&!(k.parts&&k.parts.length)){
+    const wc=DB.charts.find(x=>x.id===k.chartId);
+    if(wc&&before>=wc.rows-1){k.value=0;try{navigator.vibrate&&navigator.vibrate([40,40,40])}catch(_){}toast('最後の段まで来たので、0に戻りました');return}
+  }
   k.value=Math.max(0,Math.round((k.value+dir*(k.step||1))*10)/10);
   const p=curPartOf(k);
   try{
@@ -1549,6 +1553,7 @@ async function counterMenu(id){
     items.push({v:'restart',label:'数えなおす（長さの記録は残す）'});
   }else{
     items.push({v:'copy',label:'コピーをつくる'},{v:'zero',label:'0に戻す'});
+    if(k.unit==='段'&&k.chartId)items.push({v:'wrap',label:`最後の段のあと：${k.wrap===false?'止まる':'0にもどる'}`,sub:'編み図の最後の段で「＋」を押したときの動き（タップで切りかえ）'});
   }
   items.push({v:'unit',label:'数えるものを変える',sub:`いま「${k.unit||'なし'}」`},{v:'link',label:'編み図とつなぐ',sub:'つなぐと、編み図の中でいまの段が光ります'},{v:'mv',label:'フォルダを移す'},{v:'del',label:'削除',danger:true});
   const v=await sheet(k.name,items);if(v===null)return;
@@ -1565,6 +1570,7 @@ async function counterMenu(id){
   else if(v==='copy'){await copyCounter(k,true)}
   else if(v==='clear'){if(await confirmDlg('記録した長さを消して、最初から数えなおします。','消す',true)){k.parts.forEach(p=>p.target=null);k.cur=0;k.value=0}else return}
   else if(v==='restart'||v==='zero'){k.cur=0;k.value=0}
+  else if(v==='wrap'){k.wrap=k.wrap===false}
   else if(v==='unit'){
     const w=await sheet('数えるもの',[{v:'段',label:'段（編み図に色がつきます）'},{v:'none',label:'なし'}]);
     if(w==='段')k.unit='段';else if(w==='none')k.unit='';
@@ -2017,7 +2023,7 @@ function openEditor(id){
         h+=ks.map(k=>{
           const p=k.parts.length&&k.cur<k.parts.length?k.parts[k.cur]:null,u=k.unit||'',fin=k.parts.length&&k.cur>=k.parts.length;
           const ri=rowInfo(ch,k);
-          return `<div class="kcw" data-id="${k.id}"><div class="kc"><span class="dot" style="background:${CCOL[k.color%CCOL.length]}"></span><button class="cname" data-k="ren">${esc(k.name)}</button>${fin?'<span class="kv" style="font-size:16px">✨ 完了</span>':`<button class="kb" data-k="dec">−</button><span class="kv">${fmtN(k.value)}<small>${esc(u)}</small></span><button class="kb plus" data-k="inc">＋</button>`}</div>${ri?`<div class="kinfo">${ri}</div>`:''}${k.parts.length?`<div class="kpart"><span>${fin?'ぜんぶ編めました':esc(p.name)+'　'+(p.target!=null?'目標 '+fmtN(p.target)+u:'目標は未記録')}</span><button class="btn" data-k="prev" ${k.cur===0?'disabled':''}>◀</button>${fin?'':`<button class="btn primary" data-k="next">${p.target==null?'記録して':''}${k.cur===k.parts.length-1?'完了 ✓':'次へ ▶'}</button>`}</div>`:''}</div>`}).join('');
+          return `<div class="kcw" data-id="${k.id}"><div class="kc"><span class="dot" style="background:${CCOL[k.color%CCOL.length]}"></span><button class="cname" data-k="ren">${esc(k.name)}</button><button class="ib sm" data-k="menu" aria-label="メニュー">⋯</button>${fin?'<span class="kv" style="font-size:16px">✨ 完了</span>':`<button class="kb" data-k="dec">−</button><span class="kv">${fmtN(k.value)}<small>${esc(u)}</small></span><button class="kb plus" data-k="inc">＋</button>`}</div>${ri?`<div class="kinfo">${ri}</div>`:''}${k.parts.length?`<div class="kpart"><span>${fin?'ぜんぶ編めました':esc(p.name)+'　'+(p.target!=null?'目標 '+fmtN(p.target)+u:'目標は未記録')}</span><button class="btn" data-k="prev" ${k.cur===0?'disabled':''}>◀</button>${fin?'':`<button class="btn primary" data-k="next">${p.target==null?'記録して':''}${k.cur===k.parts.length-1?'完了 ✓':'次へ ▶'}</button>`}</div>`:''}</div>`}).join('');
       }else h+=`<p class="hint" style="margin:4px">この編み図につながったカウンターはまだありません。</p>`;
       h+=`<button class="kadd" data-k="add">＋ この編み図にカウンターを追加</button>`;
       bottom.innerHTML=h;
@@ -2046,6 +2052,18 @@ function openEditor(id){
       if(a==='add'){if(await newCounterFlow(ch.id,null)){panel();req()}return}
       const c=DB.counters.find(x=>x.id===k.closest('[data-id]').dataset.id);if(!c)return;
       if(a==='ren'){const n=await ask('カウンターの名前',{value:c.name});if(n&&n.trim()){c.name=n.trim();save();panel()}return}
+      if(a==='menu'){
+        const items=[{v:'ren',label:'名前を変える'},{v:'zero',label:'0に戻す'}];
+        if(c.unit==='段'&&!c.parts.length)items.push({v:'wrap',label:`最後の段のあと：${c.wrap===false?'止まる':'0にもどる'}`,sub:'タップで切りかえ'});
+        items.push({v:'unlink',label:'この編み図とのつなぎをはずす',sub:'カウンターは残ります'},{v:'del',label:'このカウンターを削除',danger:true});
+        const v=await sheet(c.name,items);if(v===null)return;
+        if(v==='ren'){const n=await ask('カウンターの名前',{value:c.name});if(n&&n.trim())c.name=n.trim()}
+        else if(v==='zero'){c.value=0;c.cur=0}
+        else if(v==='wrap'){c.wrap=c.wrap===false}
+        else if(v==='unlink'){c.chartId=null}
+        else if(v==='del'){if(await confirmDlg(`「${c.name}」を削除しますか？`,'削除',true))removeCounter(c);else return}
+        save();panel();req();return;
+      }
       if(a==='inc')bump(c,1);else if(a==='dec')bump(c,-1);else if(a==='next')nextPart(c);else if(a==='prev')prevPart(c);
       save();panel();req();return;
     }
