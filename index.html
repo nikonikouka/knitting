@@ -423,6 +423,12 @@ function newChart({title,cols,rows,round,folderId}){
   const n=cols*rows;
   return {id:uid(),folderId:folderId||null,title,cols,rows,s:new Array(n).fill(0),c:new Array(n).fill(0),memo:'',notes:{},photos:[],round:!!round,created:Date.now(),updated:Date.now()};
 }
+/* 線のこさ：0うすい / 1ふつう / 2こい */
+const LINE_STYLES=[
+  {thin:'#ddd5c8',tw:z=>Math.max(.6,z/42),thick:'#8d8579',kw:z=>Math.max(1.2,z/18)},
+  {thin:'#bdb2a2',tw:z=>Math.max(.8,z/34),thick:'#5f584e',kw:z=>Math.max(1.8,z/12)},
+  {thin:'#8f8576',tw:z=>Math.max(1,z/24),thick:'#2b2833',kw:z=>Math.max(2.6,z/8)}];
+const lineSt=()=>LINE_STYLES[(DB&&DB.prefs&&DB.prefs.line!=null)?DB.prefs.line:1]||LINE_STYLES[1];
 function paintCells(ctx,ch,z,ox,oy,yTop,rLo,rHi,cLo,cHi,o){
   o=o||{};const cols=ch.cols,rows=ch.rows;
   for(let r=rLo;r<=rHi;r++){const y=oy+(yTop-r)*z;
@@ -431,7 +437,7 @@ function paintCells(ctx,ch,z,ox,oy,yTop,rLo,rHi,cLo,cHi,o){
     const x0=ox+cLo*z,x1=ox+(cHi+1)*z,yA=oy+(yTop-rHi)*z,yB=oy+(yTop-rLo+1)*z;
     ctx.lineCap='butt';
     for(const thick of [false,true]){
-      ctx.strokeStyle=thick?'#8d8579':'#ddd5c8';ctx.lineWidth=thick?Math.max(1.2,z/18):Math.max(.6,z/42);
+      const LS=lineSt();ctx.strokeStyle=thick?LS.thick:LS.thin;ctx.lineWidth=thick?LS.kw(z):LS.tw(z);
       ctx.beginPath();
       for(let k=cLo;k<=cHi+1;k++){const t=(k===0||k===cols||(cols-k)%5===0);if(t===thick){const x=ox+k*z;ctx.moveTo(x,yA);ctx.lineTo(x,yB)}}
       for(let j=rLo;j<=rHi+1;j++){const t=(j===0||j===rows||j%5===0);if(t===thick){const y=oy+(yTop-j+1)*z;ctx.moveTo(x0,y);ctx.lineTo(x1,y)}}
@@ -489,7 +495,7 @@ function paintCircle(ctx,ch,z,cx,cy,o){
     ctx.fillStyle=h.color+'40';ctx.fill();ctx.strokeStyle=h.color;ctx.lineWidth=2.5;ctx.stroke();
   });
   if(o.lines!==false){
-    ctx.strokeStyle='#d3cabc';ctx.lineWidth=Math.max(.6,z/42);
+    const LS=lineSt();ctx.strokeStyle=LS.thin;ctx.lineWidth=LS.tw(z);
     for(let r=0;r<nR;r++){
       const r1=R0+r*z,r2=r1+z,cnt=ch.rings[r],da=PI2/cnt;
       if(V&&(cx+r2<0||cx-r2>V.w||cy+r2<0||cy-r2>V.h))continue;
@@ -498,7 +504,7 @@ function paintCircle(ctx,ch,z,cx,cy,o){
       ctx.stroke();
       ctx.beginPath();ctx.arc(cx,cy,r2,0,PI2);ctx.stroke();
     }
-    ctx.strokeStyle='#8d8579';ctx.lineWidth=Math.max(1.2,z/18);
+    ctx.strokeStyle=LS.thick;ctx.lineWidth=LS.kw(z);
     ctx.beginPath();ctx.arc(cx,cy,R0,0,PI2);ctx.stroke();
     ctx.beginPath();ctx.arc(cx,cy,R0+nR*z,0,PI2);ctx.stroke();
   }
@@ -1249,6 +1255,7 @@ function settingsHTML(){
     <p>データは<b>このスマホの中だけ</b>に保存されます（文字データ 約 ${kb} KB、写真は別に保存）。インターネットには送られません。</p>
     <p>ブラウザの履歴やサイトデータを消すと、編み図も消えます。ときどき「すべて書き出す」でバックアップしておくと安心です。</p>
     ${storageOK?'':'<p style="color:#d64545"><b>この環境では保存ができません。</b>書き出しだけ行ってください。</p>'}</div>
+  <div class="card sec"><h3>マスの線</h3><p>編み図の線のこさです。5マスごとの太い線も、はっきりします。</p><label class="fld" style="margin:0">線のこさ<select id="linepref">${['うすい','ふつう','こい'].map((n,i)=>`<option value="${i}" ${(DB.prefs.line==null?1:DB.prefs.line)===i?'selected':''}>${n}</option>`).join('')}</select></label></div>
   <div class="card sec"><h3>記号の並び順</h3><p>編み図を描くときの記号パレットの順番を、好きなように変えられます（棒針・かぎ針ごと）。</p><button class="btn block" data-a="symorder">並び順を変える</button></div>
   <div class="card sec"><h3>つかいかた</h3>
     <p><b>編み図</b>：「描く」で記号や色を選んでマスをタップ／なぞる。段の数字をタップするとその段のメモ。「編む」でいま編む段が光ります。</p>
@@ -1316,6 +1323,7 @@ main.addEventListener('click',async e=>{
   }
 });
 main.addEventListener('change',e=>{
+  if(e.target.id==='linepref'){DB.prefs.line=+e.target.value;save()}
   if(e.target.id==='awake'){DB.prefs.awake=e.target.checked;save();wake()}
   if(e.target.id==='awakeal'){DB.prefs.awakeAl=e.target.checked;save();wake()}
 });
